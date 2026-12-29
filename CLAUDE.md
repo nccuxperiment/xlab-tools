@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-xlab-tools 放 X實驗學院的各種線上工具，目前只有工讀生排班網站，之後的工具也放這裡。架構、部署和規則見 `README.md`。
+xlab-tools 放 X實驗學院的各種線上工具，一個工具一個資料夾。目前只有工讀生排班網站，在 `shift/`；下面提到的 `index.html`、`Code.gs`、`test/` 都是它的。架構、部署和規則見 `README.md`。
 
 ## 限制
 
@@ -24,7 +24,7 @@ xlab-tools 放 X實驗學院的各種線上工具，目前只有工讀生排班�
 ## 工作方式
 
 - 網站與文件用繁體中文；程式註解、commit 訊息用英文。
-- 改了 `index.html` 或 `Code.gs`，跑 `node --test test/rules.test.cjs` 和 `node --test test/ui.test.cjs`，兩個都要過。
+- 改了 `index.html` 或 `Code.gs`，跑 `node --test shift/test/rules.test.cjs` 和 `node --test shift/test/ui.test.cjs`，兩個都要過。
 - 沒做完的事只放 `docs/todos.md`，不在別處另記一份。
 - 做完一批寫成 `docs/changelog/YYYY-MM-DD_主題.md`，並在 `docs/CHANGELOG.md` 加一行，同時把做完的項目從 `docs/todos.md` 拿掉。一個檔一個主題。
 - commit 與 push 在這個 repo 自己的 session 做。

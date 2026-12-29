@@ -1,4 +1,4 @@
-// Local preview with made-up people: node test/serve.cjs, then http://localhost:4173 (an01 or ta01, password test-pw).
+// Local preview with made-up people: node shift/test/serve.cjs, then http://localhost:4173 (an01 or ta01, password test-pw).
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
 const { open, sample, demo } = require('./fake-sheet.cjs');
 const book = open(process.env.SHEET ? JSON.parse(fs.readFileSync(process.env.SHEET)) : process.env.SAMPLE ? sample() : demo());

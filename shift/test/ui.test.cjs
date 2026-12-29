@@ -1,5 +1,5 @@
 // Walks through the page in a real browser, at phone, tablet and desktop width, with made-up people.
-// Once: npm install --prefix test. Then: node --test test/ui.test.cjs. Needs Google Chrome.
+// Once: npm install --prefix shift/test. Then: node --test shift/test/ui.test.cjs. Needs Google Chrome.
 const { describe, test, before, after } = require('node:test'), assert = require('node:assert/strict');
 const { spawn } = require('node:child_process'), path = require('node:path');
 const { chromium } = require('playwright-core');

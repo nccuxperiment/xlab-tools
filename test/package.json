@@ -1,7 +1,0 @@
-{
-  "private": true,
-  "description": "Only for test/ui.test.cjs. The site itself has no packages.",
-  "devDependencies": {
-    "playwright-core": "^1.63.0"
-  }
-}
