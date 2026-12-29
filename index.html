@@ -1,0 +1,1062 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>X實驗學院 多功能平台 - 排班系統</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&family=LXGW+WenKai+TC:wght@700&display=swap">
+<style>
+/* Neo-brutalism: hard black lines, flat colour blocks, shadows without blur, square corners.
+   Interface colours: yellow = today / selected, blue = main action, pink = hours.
+   A shift is a light tint of its person's colour and carries the name; only your own shifts
+   are solid with a black frame, so the assistant sees every shift light;
+   offices are told apart by shape (square, triangle, ring), never by colour. */
+:root {
+  --ink: #111;
+  --text: #22252a;
+  --muted: #565b66;
+  --rule: #c9cbd3;
+  --ground: #e3e7ff;
+  --soft: #f1f2f8;
+  --yellow: #ffe34d;
+  --blue: #3f51f5;
+  --pink: #ff9ccb;
+  --alert: #b3260b;
+  --alert-soft: #ffd8cf;
+  --line: 2px solid var(--ink);
+  --drop: 5px 5px 0 var(--ink);
+  --drop-s: 3px 3px 0 var(--ink);
+  --head: 62px;
+  --pad: 32px;
+  --font: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --title: "LXGW WenKai TC", "Noto Sans TC", "PingFang TC", sans-serif; /* h1 to h3 */
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--ground); color: var(--text);
+  font: 400 15px/1.6 var(--font);
+  font-variant-numeric: tabular-nums;
+  text-spacing-trim: space-all; /* Taiwan typesetting: full-width punctuation keeps its full cell */
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+h1, h2, h3 { color: var(--ink); font-weight: 700; line-height: 1.4; }
+h1, h2, h3 { font-family: var(--title); letter-spacing: .01em; }
+h2 { font-size: 21px; }
+h3 { font-size: 17px; }
+button, input, select { font: inherit; color: inherit; letter-spacing: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.num { text-align: right; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.only-phone, .month.only-phone, .seg.only-phone { display: none; }
+
+/* ---------- controls ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 40px; padding: 0 16px; border: var(--line); background: #fff; color: var(--ink);
+  font-weight: 600; white-space: nowrap; box-shadow: var(--drop-s);
+}
+.btn:hover:not(:disabled) { background: var(--yellow); }
+.btn:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: none; }
+.btn.main { background: var(--blue); color: #fff; }
+.btn.main:hover:not(:disabled) { background: #2c3cd6; }
+.btn.danger { color: var(--alert); }
+.btn.danger:hover:not(:disabled) { background: var(--alert-soft); }
+.btn.slim { min-height: 32px; padding: 0 12px; font-size: 14px; box-shadow: 2px 2px 0 var(--ink); }
+td .btn.slim + .btn.slim { margin-left: 6px; }
+.icon { display: inline-grid; place-items: center; width: 38px; height: 38px; border: var(--line); background: #fff; color: var(--ink); flex: none; }
+.icon:hover:not(:disabled) { background: var(--yellow); }
+.icon:disabled { color: #a3a7b3; background: var(--soft); }
+.icon svg { width: 18px; height: 18px; stroke-width: 2.4; }
+.shape { width: 11px; height: 11px; flex: none; color: var(--ink); }
+.dot { width: 15px; height: 15px; border: 1.5px solid var(--ink); background: var(--c); flex: none; display: inline-block; }
+
+.seg { display: inline-flex; border: var(--line); background: #fff; min-width: 0; }
+.seg button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 12px; font-size: 14px; white-space: nowrap; min-width: 0; }
+.seg button + button { border-left: var(--line); }
+.seg button:hover { background: var(--soft); }
+.seg button[aria-pressed=true] { background: var(--yellow); color: var(--ink); font-weight: 700; }
+.seg button:focus-visible { outline-offset: -4px; }
+.seg span { overflow: hidden; text-overflow: ellipsis; }
+
+.check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; white-space: nowrap; }
+.check input { width: 20px; height: 20px; margin: 0; accent-color: var(--blue); flex: none; }
+
+.field { display: block; }
+.field > .lab.person { display: flex; }
+.field > .lab:not(.person) { display: block; }
+.field > .lab { margin-bottom: 4px; font-size: 14px; color: var(--ink); font-weight: 700; }
+.field .hint { font-weight: 400; color: var(--muted); }
+input:not([type=checkbox]):not([type=radio]), select {
+  width: 100%; height: 44px; padding: 0 12px; border: var(--line); border-radius: 0;
+  background-color: #fff; font-size: 16px; color: var(--ink); min-width: 0;
+}
+select {
+  appearance: none; -webkit-appearance: none; padding-right: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23111' stroke-width='2.2'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center; background-size: 11px;
+}
+input:hover, select:hover { background-color: #fffbe0; }
+/* Browsers draw date inputs in their own format, so the date is written over the input. */
+.date { position: relative; display: block; }
+.date input { -webkit-text-fill-color: transparent; color: transparent !important; }
+.date input::-webkit-datetime-edit-year-field:focus, .date input::-webkit-datetime-edit-month-field:focus, .date input::-webkit-datetime-edit-day-field:focus { background: transparent; }
+.date span { position: absolute; left: 14px; top: 0; bottom: 0; display: flex; align-items: center; font-size: 16px; color: var(--ink); pointer-events: none; }
+.err { color: var(--alert); font-size: 14px; font-weight: 600; }
+.err:empty { display: none; }
+
+/* ---------- boxes: every section is a white block with a coloured title band ---------- */
+.box { background: #fff; border: var(--line); box-shadow: var(--drop); padding: 0 16px 16px; min-width: 0; }
+.sec-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; min-height: 52px;
+  margin: 0 -16px 16px; padding: 6px 16px; border-bottom: var(--line); background: var(--band, var(--yellow)); color: var(--ink);
+}
+.box.flush { padding: 0; }
+.box.flush > .sec-head { margin: 0; }
+.sec-head .muted { color: inherit; }
+.b-blue { --band: var(--blue); }
+.b-blue > .sec-head h2 { color: #fff; }
+.b-pink { --band: var(--pink); }
+.b-ink { --band: var(--ink); }
+.b-ink > .sec-head h2 { color: #fff; }
+
+/* ---------- login ---------- */
+.login { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: minmax(420px, 5fr) 7fr; }
+.login-in { padding: 48px clamp(20px, 5vw, 72px); display: flex; flex-direction: column; justify-content: center; background: var(--yellow); }
+.login-in > * { width: 100%; max-width: 400px; }
+.login h1 { font-size: 46px; line-height: 1.3; margin-bottom: 24px; }
+.login h1 span { display: block; font-size: 24px; }
+.login h1 .sr { display: inline; }
+.login form { display: grid; gap: 16px; padding: 24px; background: #fff; border: var(--line); box-shadow: 8px 8px 0 var(--ink); }
+.login .btn.main { min-height: 50px; font-size: 16px; }
+.link { text-decoration: underline; text-underline-offset: 3px; color: var(--ink); min-height: 32px; }
+.login-art { border-left: var(--line); display: grid; grid-template-columns: repeat(7, 1fr); grid-auto-rows: 1fr; overflow: hidden; background: #fff; }
+.login-art i { border: solid var(--ink); border-width: 0 2px 2px 0; padding: 10px; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; }
+.login-art i:nth-child(7n), .login-art i:nth-child(7n-1) { background: var(--ground); }
+.login-art b { height: 26px; border: var(--line); background: var(--c); }
+.login-art b.pale { background: color-mix(in srgb, var(--c) 26%, #fff); border-color: transparent; }
+
+/* ---------- shell ---------- */
+.top {
+  position: sticky; top: 0; z-index: 20; height: var(--head); padding: 0 var(--pad);
+  display: flex; align-items: center; gap: 28px; background: var(--yellow); border-bottom: var(--line);
+}
+.top h1 { font-size: 20px; white-space: nowrap; }
+.tabs { display: flex; align-self: stretch; }
+.tabs button { padding: 0 16px; color: var(--ink); white-space: nowrap; font-weight: 600; }
+.tabs button:hover { background: #fff3a8; }
+.tabs button[aria-current] { background: var(--ink); color: #fff; }
+.who { margin-left: auto; display: flex; align-items: center; gap: 8px; white-space: nowrap; color: var(--ink); font-weight: 600; }
+.who .btn { margin-left: 8px; }
+main { padding: 28px var(--pad) 72px; max-width: 1560px; margin: 0 auto; }
+
+/* ---------- student summary ---------- */
+.sum { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; align-items: stretch; padding-bottom: 16px; }
+.sum > div { border: var(--line); box-shadow: var(--drop); padding: 14px 20px 18px; background: #fff; }
+.sum > .next { background: var(--pink); color: var(--ink); padding-right: 24px; }
+.sum-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 24px; }
+.sum-line strong { font-size: 30px; line-height: 1.3; color: var(--ink); font-weight: 700; }
+.sum-line .n { color: var(--ink); font-weight: 700; }
+.sum .bar { margin-top: 8px; height: 20px; }
+.next .muted { color: var(--ink); }
+.next b { color: var(--ink); font-weight: 700; font-size: 19px; white-space: nowrap; }
+.next .pl { display: flex; align-items: center; gap: 6px; }
+.bar { display: flex; height: 16px; background: #fff; border: var(--line); overflow: hidden; }
+.bar i { background: var(--c); }
+.bar i:first-child:not([style="width:0%"]) { border-right: var(--line); }
+.bar i.gift { background: repeating-linear-gradient(135deg, var(--c) 0 4px, #fff 4px 7px); }
+
+/* ---------- calendar ---------- */
+.tools {
+  position: sticky; top: var(--head); z-index: 10; background: var(--ground); padding: 12px 0;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 10px 20px;
+}
+.month { display: flex; align-items: center; gap: 8px; }
+.month h2 { min-width: 104px; text-align: center; font-size: 23px; }
+.tools .btn.main { margin-left: auto; min-width: 112px; }
+.tools select { width: auto; height: 40px; font-size: 14px; }
+.locked { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: inherit; }
+.locked svg { width: 14px; height: 14px; }
+
+.grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: var(--line); box-shadow: var(--drop); background: var(--ink); gap: 1px; }
+.grid .dow { padding: 6px 10px; font-size: 14px; font-weight: 600; color: #fff; }
+.cell { min-height: 124px; padding: 6px 6px 10px; background: #fff; cursor: pointer; }
+.cell:hover { background: #fffbe0; }
+.cell.rest { background: var(--soft); }
+.cell.out { background: var(--ground); cursor: default; }
+.cell.today { background: var(--yellow); }
+.cell-top { display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; min-height: 26px; }
+.cell-top button { padding: 0 2px; font-size: 13px; color: var(--muted); flex: none; }
+.cell-top button b { font-size: 16px; color: var(--ink); }
+.cell-top button:hover { text-decoration: underline; }
+.cell.today .cell-top button { color: var(--ink); }
+.hol { font-size: 12px; line-height: 1.4; color: var(--alert); font-weight: 600; }
+.grp { display: flex; align-items: center; gap: 4px; margin: 6px 0 3px 2px; font-size: 12px; line-height: 1.3; color: var(--text); }
+.grp .shape { width: 8px; height: 8px; }
+.grp span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* A shift. Solid with a frame is your own; .pale is somebody else's. */
+.chip {
+  display: flex; align-items: center; gap: 5px; width: 100%; min-height: 26px; padding: 2px 6px; margin-top: 3px;
+  border: 1.5px solid var(--ink); background: var(--c); color: var(--ink);
+  font-size: 12.5px; line-height: 1.4; white-space: nowrap; overflow: hidden;
+}
+.chip b { font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+.chip:hover { box-shadow: 2px 2px 0 var(--ink); }
+.pale { background: color-mix(in srgb, var(--c) 26%, #fff); border-color: transparent; }
+.pale:hover { border-color: var(--ink); }
+.pale b { font-weight: 400; }
+.leave { background: #fff; border: 1.5px dashed var(--muted); color: var(--muted); }
+.leave .t { text-decoration: line-through; }
+.leave em { font-style: normal; }
+
+/* ---------- phone: week strip + day list ---------- */
+.week { display: grid; grid-template-columns: repeat(7, 1fr); border: var(--line); background: #fff; }
+.week button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0 8px; font-size: 12px; color: var(--text); min-height: 72px; }
+.week button + button { border-left: 1px solid var(--ink); }
+.week button:disabled { background: var(--ground); color: var(--muted); }
+.week .d { font-size: 18px; font-weight: 600; color: var(--ink); line-height: 1.5; }
+.week .today { background: #fff6bd; }
+.week [aria-pressed=true] { background: var(--yellow); font-weight: 700; box-shadow: inset 0 0 0 2px var(--ink); }
+.week .marks { display: flex; gap: 2px; height: 9px; }
+.week .marks i { width: 9px; height: 9px; border: 1px solid var(--ink); background: var(--c); }
+.week .marks i.pale { background: color-mix(in srgb, var(--c) 40%, #fff); border-color: transparent; }
+.day-head { display: flex; align-items: baseline; gap: 10px; margin: 18px 0 4px; }
+.place-head { display: flex; align-items: center; gap: 8px; margin: 14px 0 6px; font-size: 14px; font-weight: 600; color: var(--ink); }
+.place-head .plus { margin-left: auto; }
+.row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; width: 100%; min-height: 48px;
+  padding: 7px 12px; margin-top: 6px; border: var(--line); background: var(--c); color: var(--ink);
+}
+.row.pale { background: color-mix(in srgb, var(--c) 26%, #fff); border-color: transparent; }
+.row.leave { background: #fff; border: 2px dashed var(--muted); color: var(--muted); }
+.row b { font-weight: 700; }
+.row .note { grid-column: 1 / -1; font-size: 13px; overflow-wrap: anywhere; }
+.none { padding: 10px 12px; font-size: 14px; color: var(--muted); background: #fff; border: 1.5px solid var(--rule); width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: center; }
+.fab { display: none; }
+
+/* ---------- hours ---------- */
+.mine { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 36px; align-items: start; }
+.lines li { display: flex; align-items: baseline; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--rule); }
+.lines .d { flex: none; }
+.lines li > :last-child { margin-left: auto; white-space: nowrap; }
+.lines .total { color: var(--ink); font-weight: 700; border-bottom: 0; border-top: var(--line); margin-top: -1px; }
+.lines li:last-child { border-bottom: 0; }
+
+.scroll { overflow-x: auto; position: relative; }
+table { border-collapse: separate; border-spacing: 0; width: 100%; }
+th, td { padding: 10px 14px; border-bottom: 1px solid var(--rule); white-space: nowrap; text-align: left; }
+tbody tr:last-child > * { border-bottom: 0; }
+th.num, td.num { text-align: right; }
+thead th { font-weight: 600; font-size: 13px; color: var(--ink); background: var(--soft); border-bottom: var(--line); padding-top: 8px; padding-bottom: 8px; }
+tbody th { font-weight: 700; color: var(--ink); background: #fff; }
+th:first-child { padding-left: 16px; position: sticky; left: 0; z-index: 1; }
+.person { display: inline-flex; align-items: center; gap: 8px; }
+.gap { font-weight: 700; color: var(--ink); }
+.off { color: var(--muted); }
+.off .dot { opacity: .35; }
+
+/* ---------- overview ---------- */
+.tl { display: grid; grid-template-columns: 204px minmax(0, 1fr); padding: 6px 16px 14px 0; }
+.tl .name { display: flex; align-items: center; gap: 8px; color: var(--ink); font-weight: 600; padding: 0 12px 0 16px; line-height: 1.35; overflow-wrap: anywhere; }
+.tl .name .plus { margin-left: auto; }
+.tl .hours { position: relative; height: 26px; line-height: 26px; font-size: 13px; color: var(--ink); }
+.tl .hours span { position: absolute; transform: translateX(-50%); }
+.track {
+  position: relative; border: solid var(--ink); border-width: 2px 2px 0; min-height: 46px;
+  background: repeating-linear-gradient(90deg, var(--rule) 0 1px, transparent 1px calc(100% / var(--n)));
+}
+.track:last-child { border-bottom-width: 2px; }
+.track .chip { position: absolute; margin: 0; height: 32px; font-size: 14px; padding: 0 6px; container-type: inline-size; }
+/* Short shifts drop the end time first, then the start: the axis still shows both. */
+@container (max-width: 134px) { .track .chip .end { display: none; } }
+@container (max-width: 84px) { .track .chip .t, .track .chip em { display: none; } }
+@container (max-width: 172px) { .track .chip.leave .t { display: none; } }
+.track .empty { position: absolute; inset: 6px 6px auto; width: auto; }
+.now { position: absolute; top: 0; bottom: 0; width: 3px; background: var(--blue); pointer-events: none; z-index: 1; }
+
+/* The week: one column per office, everything in a column shares the same left and right edge. */
+.wk { display: grid; grid-template-columns: 156px repeat(var(--n), minmax(0, 1fr)); }
+.wk > * { padding: 7px 10px; min-height: 46px; border-top: 1px solid var(--rule); }
+.wk > * + *:not(.day):not(.h0) { border-left: 1px solid var(--rule); }
+.wk .h { display: flex; align-items: center; gap: 8px; min-height: 42px; font-size: 14px; font-weight: 700; color: var(--ink); background: var(--soft); border-top: 0; border-bottom: var(--line); }
+.wk .h > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk .h em { margin-left: auto; font-style: normal; color: var(--alert); font-size: 13px; white-space: nowrap; }
+.wk .h em.ok { color: var(--muted); font-weight: 400; }
+.wk .day { padding: 11px 0 8px 16px; color: var(--ink); line-height: 1.5; white-space: nowrap; }
+.wk .day small { display: block; font-size: 12px; }
+.wk > .rest { background: var(--soft); }
+.wk > .t { background: var(--yellow); }
+.wk > .day.t { font-weight: 700; }
+.wk > .past { background: repeating-linear-gradient(135deg, var(--soft) 0 6px, #fff 6px 12px); }
+.slot { display: flex; align-items: flex-start; gap: 6px; container-type: inline-size; }
+.slot .chips { flex: 1; min-width: 0; display: grid; gap: 5px; }
+.slot .chip { min-height: 32px; margin: 0; font-size: 13.5px; }
+@container (max-width: 192px) { .slot .chip .end { display: none; } }
+@container (max-width: 235px) { .slot .chip.leave .t { display: none; } }
+.empty { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 32px; border: 1.5px solid var(--alert); background: #fff; color: var(--alert); font-size: 13.5px; font-weight: 700; }
+.empty:hover { background: var(--alert-soft); }
+.plus { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border: 1.5px solid var(--rule); background: #fff; color: var(--ink); }
+.plus svg { width: 15px; height: 15px; stroke-width: 2.4; }
+.plus:hover { background: var(--blue); border-color: var(--ink); color: #fff; }
+
+.board { display: grid; grid-template: "week prog" auto "log prog" 1fr / minmax(0, 1fr) 372px; gap: 32px 28px; margin-top: 32px; align-items: start; }
+.b-week { grid-area: week; }
+.b-prog { grid-area: prog; }
+.b-log { grid-area: log; }
+.prog li { padding: 14px 16px; border-bottom: var(--line); }
+.prog li:last-child, .log li:last-child { border-bottom: 0; }
+.prog .l { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.prog .l b { color: var(--ink); font-weight: 700; font-size: 16px; }
+.prog .l .gap { font-size: 16px; }
+.prog .small { display: block; margin-bottom: 6px; }
+.ms { display: grid; grid-template-columns: repeat(auto-fit, minmax(52px, 1fr)); gap: 4px 8px; margin-top: 8px; }
+.ms dt { font-size: 12px; color: var(--muted); }
+.ms dd { color: var(--ink); font-weight: 600; line-height: 1.3; }
+.log { padding: 0 16px; }
+.log li { display: grid; grid-template-columns: 176px minmax(0, 1fr); gap: 0 12px; padding: 9px 0; border-bottom: 1px solid var(--rule); font-size: 14px; overflow-wrap: anywhere; }
+.log time { color: var(--muted); white-space: nowrap; }
+.log b { color: var(--ink); font-weight: 700; }
+
+/* ---------- hours cards (phone) ---------- */
+.card { border: var(--line); padding: 14px; margin-top: 12px; background: #fff; }
+.card-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.card dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 8px; margin: 12px 0; }
+.card dt { font-size: 12px; color: var(--muted); }
+.card dd { color: var(--ink); font-weight: 600; }
+.card .btn { width: 100%; }
+
+/* ---------- settings ---------- */
+.set { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; margin-top: 32px; align-items: start; }
+.set form { display: grid; gap: 14px; }
+.set .btn { justify-self: start; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.locks label { display: flex; justify-content: space-between; min-height: 44px; border-bottom: 1px solid var(--rule); }
+.locks label:last-child { border-bottom: 0; }
+
+/* ---------- side panel / bottom sheet ---------- */
+dialog {
+  border: 0; border-left: 3px solid var(--ink); padding: 0; margin: 0 0 0 auto; width: 430px; max-width: none; height: 100vh; height: 100dvh; max-height: none;
+  background: #fff; color: inherit;
+}
+dialog::backdrop { background: rgb(17 17 17 / .45); }
+.panel { display: flex; flex-direction: column; height: 100%; }
+.panel > header { display: flex; align-items: center; justify-content: space-between; padding: 11px 14px 11px 24px; border-bottom: var(--line); background: var(--yellow); }
+.panel .body { flex: 1; overflow-y: auto; padding: 20px 24px 24px; display: grid; gap: 18px; align-content: start; overscroll-behavior: contain; }
+.panel footer { display: flex; flex-wrap: wrap; gap: 10px; padding: 14px 27px calc(17px + env(safe-area-inset-bottom)) 24px; border-top: var(--line); }
+.panel footer .main { flex: 1 0 100%; min-height: 48px; }
+.panel footer .btn:not(.main) { flex: 1; }
+.places { display: grid; gap: 8px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.places legend { padding: 0; margin-bottom: 4px; font-size: 14px; font-weight: 700; color: var(--ink); }
+.places label { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 12px; border: var(--line); cursor: pointer; overflow-wrap: anywhere; color: var(--ink); }
+.places label:has(:checked) { background: var(--yellow); font-weight: 700; }
+.places label:has(:focus-visible) { outline: 3px solid var(--blue); outline-offset: 2px; }
+.places input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.calc { margin-top: 8px; }
+.calc b { color: var(--ink); font-size: 20px; font-weight: 700; }
+.rep { border-top: var(--line); padding-top: 14px; }
+.rep .check { min-height: 32px; color: var(--ink); }
+.rep-days { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+.rep-days button { min-height: 44px; padding: 2px 6px; border: var(--line); text-align: center; line-height: 1.3; }
+.rep-days button[aria-pressed=true] { background: var(--yellow); color: var(--ink); font-weight: 700; }
+.rep-days button:disabled { background: var(--soft); color: var(--muted); border-color: var(--rule); }
+.rep-days small { display: block; font-size: 12px; font-weight: 400; }
+.also { border-top: var(--line); padding-top: 14px; }
+.also li { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 14px; }
+.facts { display: grid; grid-template-columns: 64px 1fr; gap: 10px; }
+.facts dt { color: var(--muted); }
+.facts dd { color: var(--ink); display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; border: 0; padding: 0; margin: 0; }
+.swatches legend { padding: 0; margin-bottom: 6px; font-size: 14px; font-weight: 700; color: var(--ink); }
+.swatches label { position: relative; width: 44px; height: 44px; border: var(--line); background: var(--c); cursor: pointer; }
+.swatches input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.swatches label:has(:checked) { box-shadow: inset 0 0 0 4px #fff, inset 0 0 0 6px var(--ink); }
+.swatches label:has(:focus-visible) { outline: 3px solid var(--blue); outline-offset: 2px; }
+.info { background: var(--ground); border: var(--line); padding: 10px 12px; font-size: 14px; }
+
+.toast {
+  position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 50; display: flex; align-items: center; gap: 16px;
+  max-width: calc(100vw - 32px); padding: 10px 18px; min-height: 46px; background: var(--ink); color: #fff; font-size: 15px; font-weight: 600;
+}
+.toast:empty { display: none; }
+.toast button { color: var(--yellow); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; min-height: 32px; font-weight: 700; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn { transition: transform .06s, box-shadow .06s; }
+  dialog[open] { animation: from-right .16s ease-out; }
+  @keyframes from-right { from { transform: translateX(40px); opacity: 0; } }
+  @keyframes from-below { from { transform: translateY(60px); opacity: 0; } }
+}
+
+/* ---------- waiting for the sheet ---------- */
+.loading { padding: 40vh 20px 0; text-align: center; }
+.btn:disabled { opacity: .55; }
+.busy::before { content: ""; position: fixed; z-index: 100; top: 0; left: 0; right: 0; height: 5px; background: var(--blue); transform-origin: left; animation: wait 1.6s ease-in-out infinite; }
+@keyframes wait { 0% { transform: scaleX(0); } 70% { transform: scaleX(.85); } 100% { transform: scaleX(1); opacity: 0; } }
+
+/* ---------- tablet ---------- */
+@media (max-width: 1199px) {
+  :root { --pad: 20px; }
+  .top { gap: 16px; }
+  .tabs button { padding: 0 12px; }
+  .tools .month { flex: 1; }
+  .tools .btn.main { order: 1; }
+  .tools .filters { order: 2; width: 100%; }
+  .cell { min-height: 108px; }
+  .cell .chip .end, .cell .chip.leave .t { display: none; }
+  .cell .chip { padding: 2px 5px; gap: 4px; }
+  .board { grid-template-columns: minmax(0, 1fr) 280px; gap: 28px 20px; }
+  .wk { grid-template-columns: 144px repeat(var(--n), minmax(0, 1fr)); }
+  .wk > * { padding-left: 7px; padding-right: 7px; }
+  .wk .day { padding-left: 12px; padding-right: 0; }
+  .wk .h { flex-wrap: wrap; gap: 0 6px; padding-top: 6px; padding-bottom: 6px; }
+  .wk .h em { margin-left: 0; width: 100%; }
+  .log li { grid-template-columns: minmax(0, 1fr); }
+  .ms { grid-template-columns: repeat(3, 1fr); }
+  .set { grid-template-columns: 1fr 1fr; }
+  th, td { padding-left: 10px; padding-right: 10px; }
+  .login { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 939px) {
+  .top h1 span { display: none; }
+  .board { grid-template: "week week" auto "prog log" auto / minmax(0, 1fr) minmax(0, 1fr); }
+  .ms { grid-template-columns: repeat(5, 1fr); }
+  th, td { padding-left: 6px; padding-right: 6px; }
+}
+.filters { display: flex; align-items: center; gap: 10px 20px; flex-wrap: wrap; min-width: 0; }
+
+/* ---------- phone ---------- */
+@media (max-width: 699px) {
+  :root { --pad: 16px; --head: 58px; --drop: 4px 4px 0 var(--ink); }
+  .only-phone { display: block; }
+  .month.only-phone, .seg.only-phone { display: flex; }
+  .no-phone { display: none !important; }
+  .login { display: block; }
+  .login-in { min-height: 100dvh; justify-content: flex-start; padding-top: 56px; }
+  .login-in > * { max-width: none; }
+  .login h1 { font-size: 40px; }
+  .login-art { display: none; }
+  .btn, .btn.slim, .seg button { min-height: 44px; }
+  .icon, .plus { width: 44px; height: 44px; }
+  .link, .toast button { min-height: 44px; }
+  input:not([type=checkbox]):not([type=radio]), select, .tools select { height: 46px; font-size: 16px; }
+  .check { min-height: 44px; }
+  main { padding: 16px var(--pad) calc(112px + env(safe-area-inset-bottom)); }
+  .who .btn { margin-left: 0; padding: 0 12px; }
+
+  .sum { grid-template-columns: minmax(0, 1fr); gap: 14px; padding-bottom: 12px; }
+  .sum > div { padding: 12px 14px 14px; }
+
+  .tools { padding: 8px 0; gap: 8px; }
+  .tools .month { justify-content: space-between; width: 100%; }
+  .month h2 { font-size: 20px; }
+  .tools .filters { gap: 6px 12px; }
+  .tools .filters .seg { flex: 1 1 auto; max-width: 100%; }
+  .tools .filters .seg button { flex: 1 1 auto; padding: 0 8px; font-size: 13px; }
+  .tools .filters .seg .shape { display: none; }
+  .tools .filters.ta .seg, .tools .filters.ta label, .tools .filters.ta select { width: 100%; }
+  .fab {
+    display: block; position: fixed; z-index: 15; left: 0; right: 0; bottom: 0; background: var(--yellow);
+    border-top: var(--line); padding: 10px 19px calc(13px + env(safe-area-inset-bottom)) 16px;
+  }
+  .fab .btn { width: 100%; min-height: 50px; font-size: 16px; }
+  .mine { grid-template-columns: minmax(0, 1fr); margin-top: 32px; gap: 20px; }
+
+  .tabs {
+    position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; height: calc(58px + env(safe-area-inset-bottom));
+    padding-bottom: env(safe-area-inset-bottom); background: var(--yellow); border-top: var(--line);
+  }
+  .tabs button { flex: 1; text-align: center; padding: 0; font-size: 14px; }
+
+  .board { margin-top: 24px; gap: 24px; grid-template: "week" auto "prog" auto "log" auto / minmax(0, 1fr); }
+  .b-week > .sec-head h2 { font-size: 17px; }
+  .wk { grid-template-columns: 142px minmax(0, 1fr); border-top: 0; }
+  .wk .h { display: none; }
+  .wk > [data-p] { display: none; }
+  .wk > [data-p].on { display: flex; }
+  .wk .day { padding-top: 17px; }
+  .slot .chip, .empty { min-height: 44px; font-size: 14.5px; }
+  .wk > * + .slot { border-left: 0 !important; }
+  .full { display: flex; width: 100%; border-width: 0 0 2px; }
+  .full button { flex: 1 1 auto; padding: 6px 6px; flex-direction: column; gap: 0; min-height: 56px; }
+  .full small { font-size: 12px; font-weight: 600; color: var(--alert); }
+  .full .shape { display: none; }
+  .set { grid-template-columns: minmax(0, 1fr); gap: 20px; margin-top: 24px; }
+  .set .btn { justify-self: stretch; }
+
+  dialog { width: 100%; margin: auto 0 0; height: fit-content; max-height: 92dvh; border-left: 0; border-top: 3px solid var(--ink); overflow: hidden; }
+  dialog[open] { animation-name: from-below; }
+  .panel { max-height: 92dvh; height: auto; }
+  .panel > header { padding: 7px 8px 7px 16px; }
+  .panel .body { padding: 16px; }
+  .panel footer { padding: 12px 19px calc(15px + env(safe-area-inset-bottom)) 16px; }
+  .places.row3 { display: flex; flex-wrap: wrap; }
+  .places.row3 label { flex: 1 1 auto; padding: 4px 8px; gap: 6px; font-size: 14px; line-height: 1.3; }
+  .toast { bottom: calc(84px + env(safe-area-inset-bottom)); width: calc(100vw - 32px); justify-content: space-between; }
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<dialog id="dlg"></dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+'use strict';
+/* Page for the Google Sheet behind it (apps-script/Code.gs). Nothing private belongs in this
+   file: names, IDs and passwords live in the sheet and arrive only after signing in.
+   The sheet also enforces every rule; checks here only save a round trip. */
+
+// The web app address from Apps Script > Deploy. Not a secret.
+const API = '';
+const SESSION = 'xlab-platform-login';
+const DOW = ['日', '一', '二', '三', '四', '五', '六'];
+// First five come from the XBachelor logo, the rest extend the set.
+const COLORS = ['#62c0ae', '#f5b642', '#eb88b6', '#ea6f4c', '#4dba68', '#7fb0e6', '#b09be8', '#cfa77c', '#bccf55', '#9fb0b8'];
+
+/* ---------- dates and numbers ---------- */
+const pad = n => String(n).padStart(2, '0');
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const toDate = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const addDays = (s, n) => { const d = toDate(s); d.setDate(d.getDate() + n); return iso(d); };
+const dow = s => toDate(s).getDay();
+const monOf = s => s.slice(0, 7);
+const monday = s => addDays(s, -((dow(s) + 6) % 7));
+const monthDays = m => { const [y, mo] = m.split('-').map(Number); return Array.from({ length: new Date(y, mo, 0).getDate() }, (_, i) => `${m}-${pad(i + 1)}`); };
+const addMonth = (m, n) => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + n, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
+const md = s => s.slice(0, 10).replaceAll('-', '.'); // dates always read 2026.12.28
+const mdw = s => `${md(s)}（${DOW[dow(s)]}）`;
+const ymName = m => m.replace('-', '.');
+const mins = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+const hhmm = n => `${pad(Math.floor(n / 60))}:${pad(n % 60)}`;
+const h = n => String(Math.round(n * 100) / 100);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* ---------- state ---------- */
+let db = null, me = null, auth = null, busy = false, loadedAt = 0;
+const ui = { tab: 'home', place: 'all', mine: false, person: '', day: '', week: '', show: '', undo: null, form: null, notice: '' };
+
+const person = id => db.people.find(p => p.id === id) || { id, name: '（已移除）', color: COLORS[9] };
+const places = () => db.places.map(p => p.id);
+const offices = () => db.places.filter(p => !p.remote);
+const isRemote = id => !!db.places.find(p => p.id === id)?.remote;
+const placeName = id => db.places.find(p => p.id === id)?.name ?? '（已移除）';
+const students = () => db.people.filter(p => p.role === 'student');
+const isTa = () => me.role === 'ta';
+const isLocked = date => db.locked.includes(monOf(date));
+const canEdit = s => isTa() || (s.pid === me.id && !isLocked(s.date));
+const months = () => { const r = []; for (let m = db.period.from; m <= db.period.to; m = addMonth(m, 1)) r.push(m); return r; };
+const inPeriod = d => monOf(d) >= db.period.from && monOf(d) <= db.period.to;
+const firstDay = () => db.period.from + '-01';
+const lastDay = () => monthDays(db.period.to).at(-1);
+const clampDay = d => d < firstDay() ? firstDay() : d > lastDay() ? lastDay() : d;
+const today = () => iso(new Date());
+const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+const dur = s => (mins(s.end) - mins(s.start)) / 60;
+const span = s => `${s.start}–${s.end}`;
+const byTime = (x, y) => x.date.localeCompare(y.date) || x.start.localeCompare(y.start) || x.end.localeCompare(y.end);
+const desc = s => `${mdw(s.date)}${span(s)} ${placeName(s.place)}`;
+const isRest = d => dow(d) % 6 === 0 || !!db.holidays[d];
+
+function totals(p) {
+  const by = Object.fromEntries(months().map(m => [m, 0]));
+  for (const s of db.shifts) if (s.pid === p.id && !s.leave && monOf(s.date) in by) by[monOf(s.date)] += dur(s);
+  const worked = Object.values(by).reduce((x, y) => x + y, 0);
+  const gifts = db.gifts.filter(g => g.pid === p.id && inPeriod(g.date)).sort((x, y) => x.date.localeCompare(y.date));
+  const gift = gifts.reduce((x, g) => x + g.hours, 0);
+  const target = p.target ?? db.period.hours;
+  return { by, worked, gifts, gift, target, short: Math.round((target - worked - gift) * 100) / 100 };
+}
+const shortText = t => t.short > 0 ? `還差 ${h(t.short)} 小時` : t.short < 0 ? `排滿了，多 ${h(-t.short)} 小時` : '排滿了';
+const overlap = (x, skipId) => db.shifts.find(s => s.id !== skipId && s.pid === x.pid && s.date === x.date && !s.leave &&
+  mins(s.start) < mins(x.end) && mins(x.start) < mins(s.end));
+
+/* ---------- small pieces ---------- */
+const RING = '<circle cx="6" cy="6" r="4.6" fill="none" stroke="currentColor" stroke-width="2"/>';
+const SHAPES = ['M1 1h10v10H1z', 'M6 .8 11.6 11H.4z', 'M6 0l6 6-6 6-6-6z', 'M4 0h4v4h4v4H8v4H4V8H0V4h4z'];
+const shapeOf = id => isRemote(id) ? RING : `<path d="${SHAPES[Math.max(0, offices().findIndex(o => o.id === id)) % SHAPES.length]}" fill="currentColor"/>`;
+const shape = p => `<svg class="shape" viewBox="0 0 12 12" aria-hidden="true">${shapeOf(p)}</svg>`;
+const svg = d => `<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const I = { prev: svg('M11 4 6 9l5 5'), next: svg('m7 4 5 5-5 5'), close: svg('m4.5 4.5 9 9m0-9-9 9'), plus: svg('M9 3v12M3 9h12'), lock: svg('M4 8.5h10v6.5H4zM6 8.5V6a3 3 0 0 1 6 0v2.5') };
+const dot = p => `<i class="dot" style="--c:${p.color}"></i>`;
+const who = p => `<span class="person">${dot(p)}${esc(p.name)}</span>`;
+const tone = s => s.leave ? 'leave' : s.pid !== me.id ? 'pale' : '';
+const bar = (p, t) => {
+  const all = Math.max(t.target, t.worked + t.gift, 1);
+  return `<div class="bar" style="--c:${p.id === me.id ? p.color : `color-mix(in srgb, ${p.color} 45%, #fff)`}"><i style="width:${t.worked / all * 100}%"></i><i class="gift" style="width:${t.gift / all * 100}%"></i></div>`;
+};
+const chip = (s, style = '') => {
+  const p = person(s.pid);
+  return `<button class="chip ${tone(s)}" style="--c:${p.color};${style}" data-act="open" data-arg="${s.id}" title="${esc(`${p.name} ${span(s)} ${placeName(s.place)}${s.leave ? '（請假）' : ''}${s.note ? '　' + s.note : ''}`)}"><b>${esc(p.name)}</b>${s.leave ? '<em>請假</em>' : ''}<span class="t">${s.start}<span class="end">–${s.end}</span></span></button>`;
+};
+const row = s => {
+  const p = person(s.pid);
+  return `<button class="row ${tone(s)}" style="--c:${p.color}" data-act="open" data-arg="${s.id}"><b>${esc(p.name)}${s.leave ? '（請假）' : ''}</b><span>${span(s)}</span>${s.note ? `<span class="note">${esc(s.note)}</span>` : ''}</button>`;
+};
+const seg = (act, items, cur, cls = '') => `<div class="seg ${cls}" role="group">${items.map(([v, label, sh]) =>
+  `<button data-act="${act}" data-arg="${v}" aria-pressed="${v === cur}">${sh ? shape(v) : ''}<span>${esc(label)}</span></button>`).join('')}</div>`;
+const plus = (d, p) => `<button class="plus" data-act="add" data-arg="${d}|${p}" title="排班" aria-label="${mdw(d)}${esc(placeName(p))}，排班">${I.plus}</button>`;
+const dateInput = v => `<span class="date"><input type="date" name="date" value="${v}" min="${firstDay()}" max="${lastDay()}"><span aria-hidden="true">${mdw(v)}</span></span>`;
+const opt = (v, label, cur) => `<option value="${esc(v)}"${String(v) === String(cur) ? ' selected' : ''}>${esc(label)}</option>`;
+
+/* ---------- login ---------- */
+function vLogin() {
+  const fill = { 3: [0], 5: [1, 4], 9: [3], 11: [2], 15: [4], 16: [0, 1], 19: [2], 23: [3, 0], 25: [1], 30: [2, 4] };
+  return `<div class="login"><div class="login-in">
+    <h1><span>X實驗學院 多功能平台<i class="sr"> - </i></span>排班系統</h1>
+    <form data-form="login" novalidate>
+      <label class="field"><span class="lab">ID</span><input name="id" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+      <label class="field"><span class="lab">密碼</span><input name="pw" type="password" autocomplete="current-password"></label>
+      <p class="err" role="alert">${esc(ui.notice)}</p>
+      <button class="btn main">進入</button>
+    </form>
+  </div><div class="login-art" aria-hidden="true">${Array.from({ length: 35 }, (_, i) => `<i>${(fill[i] || []).map(c => `<b class="${c ? 'pale' : ''}" style="--c:${COLORS[c]}"></b>`).join('')}</i>`).join('')}</div></div>`;
+}
+
+/* ---------- calendar, shared by both roles ---------- */
+const shown = s => (ui.place === 'all' || s.place === ui.place) && (isTa() ? !ui.person || s.pid === ui.person : !ui.mine || s.pid === me.id);
+function vCalendar() {
+  const m = monOf(ui.day), ms = months(), days = monthDays(m), t = today();
+  const by = {};
+  for (const s of db.shifts.filter(shown).sort(byTime)) (by[s.date] ||= []).push(s);
+
+  const lead = (dow(days[0]) + 6) % 7, tail = (7 - (lead + days.length) % 7) % 7;
+  const out = n => '<div class="cell out"></div>'.repeat(n);
+  const cell = d => {
+    const list = by[d] || [];
+    const body = ui.place === 'all'
+      ? places().map(p => { const g = list.filter(s => s.place === p); return g.length ? `<div class="grp">${shape(p)}<span>${esc(placeName(p))}</span></div>${g.map(s => chip(s)).join('')}` : ''; }).join('')
+      : list.map(s => chip(s)).join('');
+    return `<div class="cell${d === t ? ' today' : ''}${isRest(d) ? ' rest' : ''}" data-act="day" data-arg="${d}"><div class="cell-top"><button aria-label="${mdw(d)}">${md(d).slice(0, 8)}<b>${d.slice(8)}</b></button>${db.holidays[d] ? `<span class="hol">${esc(db.holidays[d])}</span>` : ''}</div>${body}</div>`;
+  };
+
+  const w0 = monday(ui.day), week = Array.from({ length: 7 }, (_, i) => addDays(w0, i));
+  const dayList = by[ui.day] || [];
+  const lock = isLocked(ui.day) ? `<span class="locked">${I.lock}${isTa() ? '已結算，工讀生不能改' : '已結算，要改請找助教'}</span>` : '';
+  const filters = seg('place', [['all', '全部'], ...places().map(p => [p, placeName(p), 1])], ui.place) + (isTa()
+    ? `<label><span class="sr">只看某個人</span><select data-change="person">${opt('', '所有人', ui.person)}${students().map(p => opt(p.id, p.name, ui.person)).join('')}</select></label>`
+    : `<label class="check"><input type="checkbox" data-change="mine"${ui.mine ? ' checked' : ''}>只看我</label>`);
+
+  return `<section aria-label="班表">
+    <div class="tools">
+      <div class="month no-phone"><button class="icon" data-act="month" data-arg="-1" aria-label="上個月"${m === ms[0] ? ' disabled' : ''}>${I.prev}</button><h2>${ymName(m)}</h2><button class="icon" data-act="month" data-arg="1" aria-label="下個月"${m === ms.at(-1) ? ' disabled' : ''}>${I.next}</button>
+        ${m !== monOf(t) && inPeriod(t) ? '<button class="btn slim" data-act="today">回今天</button>' : ''}${lock}</div>
+      <div class="month only-phone"><button class="icon" data-act="weekmove" data-arg="-7" aria-label="上一週"${w0 <= firstDay() ? ' disabled' : ''}>${I.prev}</button><h2>${ymName(m)}</h2><button class="icon" data-act="weekmove" data-arg="7" aria-label="下一週"${week[6] >= lastDay() ? ' disabled' : ''}>${I.next}</button></div>
+      <div class="filters${isTa() ? ' ta' : ''}">${filters}</div>
+      <button class="btn main no-phone" data-act="add" data-arg="${ui.day}">排班</button>
+    </div>
+    <div class="grid no-phone">${[1, 2, 3, 4, 5, 6, 0].map(i => `<div class="dow">週${DOW[i]}</div>`).join('')}${out(lead)}${days.map(cell).join('')}${out(tail)}</div>
+    <div class="only-phone">
+      <div class="week">${week.map(d => `<button class="${d === t ? 'today' : ''}" data-act="pick" data-arg="${d}" aria-pressed="${d === ui.day}" aria-label="${mdw(d)}，${(by[d] || []).length} 班"${inPeriod(d) ? '' : ' disabled'}>${DOW[dow(d)]}<span class="d">${+d.slice(8)}</span><span class="marks">${(by[d] || []).filter(s => !s.leave).slice(0, 4).map(s => `<i class="${tone(s)}" style="--c:${person(s.pid).color}"></i>`).join('')}</span></button>`).join('')}</div>
+      <div class="day-head"><h2>${mdw(ui.day)}</h2>${db.holidays[ui.day] ? `<span class="hol">${esc(db.holidays[ui.day])}</span>` : ''}${lock}</div>
+      ${vDay(ui.day, dayList, ui.place === 'all' ? places() : [ui.place])}
+    </div>
+  </section>`;
+}
+const vDay = (d, list, places) => places.map(p => {
+  const g = list.filter(s => s.place === p);
+  if (!g.length && isRemote(p) && places.length > 1 && !isTa()) return '';
+  return `<div class="place-head">${shape(p)}${esc(placeName(p))}${isTa() && inPeriod(d) ? plus(d, p) : ''}</div>${g.map(row).join('') || '<p class="none">沒有班</p>'}`;
+}).join('');
+
+/* ---------- student ---------- */
+function vStudent() {
+  const t = totals(me), now = today();
+  const next = db.shifts.filter(s => s.pid === me.id && !s.leave && (s.date > now || (s.date === now && mins(s.end) > nowMin()))).sort(byTime)[0];
+  const ms = months();
+  return `<section class="sum" aria-label="我的進度">
+      <div><div class="sum-line"><strong>${shortText(t)}</strong><span>${ymName(ms[0])}–${ymName(ms.at(-1))} 應排 <span class="n">${h(t.target)}</span> 小時</span><span>已排 <span class="n">${h(t.worked)}</span> 小時${t.gift ? `，助教送 <span class="n">${h(t.gift)}</span> 小時` : ''}</span></div>${bar(me, t)}</div>
+      <div class="next"><span class="muted small">下一次值班</span>${next ? `<br><b>${mdw(next.date)}${span(next)}</b><span class="pl">${shape(next.place)}${esc(placeName(next.place))}</span>` : '<br>還沒有排'}</div>
+    </section>
+    ${vCalendar()}
+    <div class="mine"><section class="box b-pink"><div class="sec-head"><h2>我的時數</h2></div>
+      <ul class="lines">${ms.map(m => `<li><span>${ymName(m)}</span>${db.locked.includes(m) ? `<span class="locked">${I.lock}已結算</span>` : ''}<span>${h(t.by[m])} 小時</span></li>`).join('')}<li class="total"><span>已排</span><span>${h(t.worked)} 小時</span></li></ul></section>
+      <section class="box b-blue"><div class="sec-head"><h2>助教送的時數</h2></div><ul class="lines">${t.gifts.map(g => `<li><span class="d">${md(g.date)}</span><span>${esc(g.note)}</span><span>${h(g.hours)} 小時</span></li>`).join('') || '<li class="muted"><span>助教還沒有送時數</span></li>'}<li class="total"><span>助教送的</span><span>${h(t.gift)} 小時</span></li></ul>
+      <p style="margin-top:14px">應排 ${h(t.target)} − 已排 ${h(t.worked)} − 助教送 ${h(t.gift)}：<b class="gap" style="white-space:nowrap">${shortText(t)}</b></p></section>
+    </div>
+    <div class="fab"><button class="btn main" data-act="add" data-arg="${ui.day}">排 ${mdw(ui.day)}的班</button></div>`;
+}
+
+/* ---------- assistant: overview ---------- */
+function vToday(d) {
+  const list = db.shifts.filter(s => s.date === d).sort(byTime);
+  const from = Math.min(8, ...list.map(s => Math.floor(mins(s.start) / 60))), to = Math.max(20, ...list.map(s => Math.ceil(mins(s.end) / 60)));
+  const n = to - from, x = t => (mins(t) / 60 - from) / n * 100;
+  const now = nowMin() / 60, line = d === iso(new Date()) && now > from && now < to ? `<i class="now" style="left:${(now - from) / n * 100}%"></i>` : '';
+  const track = p => {
+    const lanes = [];
+    const blocks = list.filter(s => s.place === p).map(s => {
+      let i = lanes.findIndex(end => end <= mins(s.start)); if (i < 0) i = lanes.length;
+      lanes[i] = mins(s.end);
+      return chip(s, `left:${x(s.start)}%;width:${x(s.end) - x(s.start)}%;top:${6 + i * 38}px`);
+    }).join('');
+    const none = isRemote(p) || isRest(d) || !inPeriod(d) ? '' : `<button class="empty" data-act="add" data-arg="${d}|${p}">沒有人</button>`;
+    return `<div class="name">${shape(p)}<span>${esc(placeName(p))}</span>${inPeriod(d) ? plus(d, p) : ''}</div><div class="track" style="--n:${n};height:${8 + Math.max(1, lanes.length) * 38}px">${line}${blocks || none}</div>`;
+  };
+  return `<section class="box flush"><div class="sec-head"><h2>今天 ${mdw(d)}${db.holidays[d] ? `　<span class="hol">${esc(db.holidays[d])}</span>` : ''}</h2>${inPeriod(d) ? '' : `<span class="small">排班期間是 ${ymName(db.period.from)}–${ymName(db.period.to)}</span>`}</div>
+    <div class="no-phone"><div class="tl"><div></div><div class="hours">${Array.from({ length: n / 2 + 1 | 0 }, (_, i) => i * 2).filter(i => i < n).map(i => `<span style="left:${i / n * 100}%">${from + i}</span>`).join('')}</div>${places().map(track).join('')}</div></div>
+    <div class="only-phone" style="padding:0 14px 16px">${vDay(d, list, places())}</div></section>`;
+}
+function vHome() {
+  const t = today(), days = Array.from({ length: 7 }, (_, i) => addDays(ui.week, i)), thisWeek = ui.week === monday(t);
+  const at = (d, p) => db.shifts.filter(s => s.date === d && s.place === p).sort(byTime);
+  const staffed = (d, p) => at(d, p).some(s => !s.leave);
+  const needs = d => !isRest(d) && inPeriod(d);
+  const missing = Object.fromEntries(places().map(p => [p, isRemote(p) ? 0 : days.filter(d => needs(d) && !staffed(d, p)).length]));
+  const mark = d => d === t ? ' t' : !inPeriod(d) ? ' past' : isRest(d) ? ' rest' : '';
+  const slot = (d, p) => {
+    const list = at(d, p), empty = !isRemote(p) && needs(d) && !staffed(d, p);
+    const none = empty ? `<button class="empty" data-act="add" data-arg="${d}|${p}" title="點一下排班">沒有人</button>` : '';
+    return inPeriod(d) ? `<div class="chips">${list.map(s => chip(s)).join('')}${none}</div>${plus(d, p)}` : '';
+  };
+  const prog = students().filter(p => !p.off).map(p => [p, totals(p)]).sort((x, y) => y[1].short - x[1].short);
+  return `${vToday(t)}<div class="board">
+    <section class="box flush b-blue b-week"><div class="sec-head"><h2>${md(days[0])}–${md(days[6])}</h2><div class="person"><button class="icon" data-act="ovweek" data-arg="-7" aria-label="上一週"${days[0] <= firstDay() ? ' disabled' : ''}>${I.prev}</button>${thisWeek || !inPeriod(t) ? '' : '<button class="btn slim" data-act="ovweek" data-arg="0">回今天</button>'}<button class="icon" data-act="ovweek" data-arg="7" aria-label="下一週"${days[6] >= lastDay() ? ' disabled' : ''}>${I.next}</button></div></div>
+      <div class="seg full only-phone" role="group">${places().map(p => `<button data-act="show" data-arg="${p}" aria-pressed="${p === ui.show}"><span>${esc(placeName(p))}</span>${missing[p] ? `<small>${missing[p]} 天沒有人</small>` : ''}</button>`).join('')}</div>
+      <div class="wk" style="--n:${places().length}"><div class="h h0"></div>${places().map(p => `<div class="h">${shape(p)}<span>${esc(placeName(p))}</span>${missing[p] ? `<em>${missing[p]} 天沒有人</em>` : ''}</div>`).join('')}
+        ${days.map(d => `<div class="day${mark(d)}">${mdw(d)}${d === t ? '<span class="sr">今天</span>' : ''}${db.holidays[d] ? `<small class="hol">${esc(db.holidays[d])}</small>` : ''}</div>${places().map(p => `<div data-p class="slot${mark(d)}${p === ui.show ? ' on' : ''}">${slot(d, p)}</div>`).join('')}`).join('')}</div></section>
+    <section class="box flush b-pink b-prog"><div class="sec-head"><h2>時數進度</h2><span class="small">差最多的在最上面</span></div>
+      <ul class="prog">${prog.map(([p, x]) => `<li><div class="l"><b>${who(p)}</b><span class="gap">${x.short > 0 ? '還差 ' + h(x.short) + ' 小時' : x.short < 0 ? '多 ' + h(-x.short) + ' 小時' : '排滿了'}</span></div><span class="small">總共 ${h(x.target)}，已排 ${h(x.worked)}${x.gift ? `，助教送 ${h(x.gift)}` : ''}</span>${bar(p, x)}<dl class="ms">${months().map(m => `<div><dt>${ymName(m)}</dt><dd>${h(x.by[m])}</dd></div>`).join('')}</dl></li>`).join('')}</ul></section>
+    <section class="box flush b-ink b-log"><div class="sec-head"><h2>最近的異動</h2></div>
+      <ul class="log">${db.log.slice(0, 8).map(l => `<li><time>${mdw(l.t.slice(0, 10))}${l.t.slice(11)}</time><span><b>${esc(l.who)}</b> ${esc(l.text)}</span></li>`).join('') || '<li class="muted">還沒有異動</li>'}</ul></section></div>`;
+}
+
+/* ---------- assistant: hours ---------- */
+function vHours() {
+  const ms = months(), rows = students().map(p => [p, totals(p)]);
+  const gap = x => x.short > 0 ? h(x.short) : x.short < 0 ? `多 ${h(-x.short)}` : '0';
+  const gifts = db.gifts.filter(g => inPeriod(g.date)).sort((x, y) => y.date.localeCompare(x.date));
+  return `<section class="box flush b-pink"><div class="sec-head"><h2>時數 ${ymName(ms[0])}–${ymName(ms.at(-1))}</h2><span class="small">單位是小時，請假不算</span></div>
+    <div class="scroll no-phone"><table><thead><tr><th>姓名</th>${ms.map(m => `<th class="num">${db.locked.includes(m) ? `<span class="locked" title="已結算">${I.lock}<span class="sr">已結算</span>${ymName(m)}</span>` : ymName(m)}</th>`).join('')}<th class="num">已排</th><th class="num">助教送</th><th class="num">應排</th><th class="num">尚缺</th><th></th></tr></thead>
+      <tbody>${rows.map(([p, x]) => `<tr${p.off ? ' class="off"' : ''}><th>${who(p)}</th>${ms.map(m => `<td class="num">${h(x.by[m])}</td>`).join('')}<td class="num">${h(x.worked)}</td><td class="num">${h(x.gift)}</td><td class="num">${h(x.target)}</td><td class="num gap">${gap(x)}</td><td class="num"><button class="btn slim" data-act="gift" data-arg="${esc(p.id)}">送時數</button></td></tr>`).join('')}</tbody></table></div>
+    <div class="only-phone" style="padding:2px 14px 16px">${rows.map(([p, x]) => `<div class="card"><div class="card-top"><h3>${who(p)}</h3><span class="gap">${shortText(x)}</span></div>${bar(p, x)}<dl>${ms.map(m => `<div><dt>${ymName(m)}</dt><dd>${h(x.by[m])}</dd></div>`).join('')}<div><dt>已排</dt><dd>${h(x.worked)}</dd></div><div><dt>助教送</dt><dd>${h(x.gift)}</dd></div><div><dt>應排</dt><dd>${h(x.target)}</dd></div></dl><button class="btn" data-act="gift" data-arg="${esc(p.id)}">送時數</button></div>`).join('')}</div></section>
+    <section class="box b-blue" style="margin-top:32px;max-width:820px"><div class="sec-head"><h2>送過的時數</h2></div><ul class="lines">${gifts.map(g => `<li style="align-items:center"><span class="d">${md(g.date)}</span><span>${who(person(g.pid))}<br><span class="small">${esc(g.note)}</span></span><span>${h(g.hours)} 小時　<button class="link" data-act="ungift" data-arg="${g.id}">刪除</button></span></li>`).join('') || '<li class="muted">還沒有送過時數</li>'}</ul></section>`;
+}
+
+/* ---------- assistant: settings ---------- */
+function vSettings() {
+  const P = db.period, choices = []; for (let m = '2026-08'; m <= '2028-07'; m = addMonth(m, 1)) choices.push(m);
+  const role = p => p.role === 'ta' ? '助教' : '工讀生';
+  const copy = (p, cls) => p.noId || p.off ? '' : `<button class="btn ${cls}" data-act="copy" data-arg="${esc(p.id)}">複製登入資料</button> `;
+  return `<section class="box flush"><div class="sec-head"><h2>人員</h2><button class="btn main" data-act="person" data-arg="">新增人員</button></div>
+    <div class="scroll no-phone"><table><thead><tr><th>姓名</th><th>ID</th><th>系級</th><th>角色</th><th class="num">應排時數</th><th>狀態</th><th></th></tr></thead><tbody>
+      ${db.people.map(p => `<tr${p.off ? ' class="off"' : ''}><th>${who(p)}</th><td>${p.noId ? '<span class="err">還沒填</span>' : esc(p.id)}</td><td>${esc(p.dept)}</td><td>${role(p)}</td><td class="num">${p.role === 'ta' ? '' : p.target == null ? h(P.hours) : `${h(p.target)}（個別）`}</td><td>${p.off ? '停用' : '使用中'}</td><td class="num" style="white-space:nowrap">${copy(p, 'slim')}<button class="btn slim" data-act="person" data-arg="${esc(p.id)}">修改</button></td></tr>`).join('')}</tbody></table></div>
+    <div class="only-phone" style="padding:2px 14px 16px">${db.people.map(p => `<div class="card${p.off ? ' off' : ''}"><div class="card-top"><h3>${who(p)}</h3><span>${role(p)}${p.off ? '，停用' : ''}</span></div><p style="margin-bottom:12px">ID ${p.noId ? '還沒填' : esc(p.id)}${p.dept ? '，' + esc(p.dept) : ''}${p.role === 'ta' ? '' : `，應排 ${h(p.target ?? P.hours)} 小時`}</p><div class="${copy(p, '') && 'two'}">${copy(p, '')}<button class="btn" data-act="person" data-arg="${esc(p.id)}">修改</button></div></div>`).join('')}</div></section>
+    <div class="set">
+      <section class="box b-blue"><div class="sec-head"><h2>期間與總時數</h2></div><form data-form="period" novalidate>
+        <div class="two"><label class="field"><span class="lab">從</span><select name="from">${choices.map(m => opt(m, ymName(m), P.from)).join('')}</select></label><label class="field"><span class="lab">到</span><select name="to">${choices.map(m => opt(m, ymName(m), P.to)).join('')}</select></label></div>
+        <label class="field"><span class="lab">整段期間每人總時數 <span class="hint">每個月自己安排，加起來夠就好</span></span><input name="hours" type="number" inputmode="decimal" min="0" step="0.25" value="${P.hours}"></label>
+        <p class="small muted">某個人的時數不一樣，在上面那個人的「修改」裡調整。</p><p class="err" role="alert"></p><button class="btn">儲存期間</button></form></section>
+      <section class="box b-pink"><div class="sec-head"><h2>辦公室名稱</h2></div><form data-form="places" novalidate>
+        ${offices().map((o, i) => `<label class="field"><span class="lab person">${shape(o.id)}辦公室 ${i + 1}</span><input name="place-${o.id}" maxlength="12" value="${esc(o.name)}"></label>`).join('')}
+        <p class="err" role="alert"></p><button class="btn">儲存名稱</button></form></section>
+      <section class="box b-ink"><div class="sec-head"><h2>鎖住已結算的月份</h2></div><p class="small muted">鎖住後工讀生不能改那個月的班，助教還是可以。</p>
+        <div class="locks">${months().map(m => `<label class="check"><span>${ymName(m)}</span><input type="checkbox" data-change="lock" value="${m}"${db.locked.includes(m) ? ' checked' : ''}></label>`).join('')}</div></section>
+    </div>`;
+}
+
+/* ---------- render ---------- */
+const TABS = [['home', '總覽'], ['cal', '班表'], ['hours', '時數'], ['set', '人員與設定']];
+function render(toTop) {
+  const a = document.activeElement, sig = a?.dataset?.act && [a.dataset.act, a.dataset.arg];
+  const app = document.getElementById('app');
+  if (!me) { app.innerHTML = vLogin(); return; }
+  me = person(db.me);
+  ui.day = clampDay(ui.day);
+  const view = !isTa() ? vStudent() : { home: vHome, cal: vCalendar, hours: vHours, set: vSettings }[ui.tab]();
+  app.innerHTML = `<header class="top"><h1><span>X實驗學院 多功能平台 - </span>排班系統</h1>
+    ${isTa() ? `<nav class="tabs" aria-label="主選單">${TABS.map(([k, l]) => `<button data-act="tab" data-arg="${k}"${ui.tab === k ? ' aria-current="page"' : ''}>${l}</button>`).join('')}</nav>` : ''}
+    <div class="who">${who(me)}<button class="btn slim" data-act="logout">登出</button></div></header><main>${view}</main>`;
+  if (toTop) scrollTo(0, 0);
+  if (sig) [...app.querySelectorAll(`[data-act="${sig[0]}"]`)].find(e => e.dataset.arg === sig[1] && e.offsetParent)?.focus({ preventScroll: true });
+}
+
+/* ---------- panel ---------- */
+const dlg = document.getElementById('dlg'), toastEl = document.getElementById('toast');
+let toastTimer;
+function toast(text, undo) {
+  clearTimeout(toastTimer); ui.undo = undo || null;
+  toastEl.innerHTML = `<span>${esc(text)}</span>${undo ? '<button data-act="undo">復原</button>' : ''}`;
+  toastTimer = setTimeout(() => { toastEl.innerHTML = ''; }, undo ? 8000 : 4000);
+}
+const head = t => `<header><h2>${t}</h2><button type="button" class="icon" data-act="close" aria-label="關閉">${I.close}</button></header>`;
+function openPanel(html) { dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); }
+const others = (d, skip) => {
+  const l = db.shifts.filter(s => s.date === d && s.id !== skip).sort((x, y) => x.place.localeCompare(y.place) || byTime(x, y));
+  return l.length ? `<h3>${mdw(d)}已經有的班</h3><ul>${l.map(s => `<li>${dot(person(s.pid))}${esc(person(s.pid).name)}　${span(s)}　${esc(placeName(s.place))}${s.leave ? '（請假）' : ''}</li>`).join('')}</ul>` : `<h3>${mdw(d)}還沒有人排班</h3>`;
+};
+const times = cur => { let r = ''; for (let i = 360; i <= 1440; i += 15) r += opt(hhmm(i), hhmm(i), cur); return r; };
+// Last shift this person entered: used to prefill the next one.
+const lastOf = pid => db.shifts.filter(s => s.pid === pid).at(-1) || { place: places()[0], start: '13:30', end: '17:00' };
+
+function shiftPanel(s, date, place) {
+  const pid = s?.pid || (isTa() ? ui.person || students().find(p => !p.off)?.id : me.id);
+  if (!pid) return toast('先到「人員與設定」新增工讀生');
+  const v = s || { ...lastOf(pid), date, note: '' };
+  if (place) v.place = place;
+  ui.form = { id: s?.id, picks: {}, forDate: v.date };
+  openPanel(`<form class="panel" data-form="shift" novalidate>${head(s ? '修改這一班' : '排班')}<div class="body">
+    ${isTa() ? `<label class="field"><span class="lab">人員</span><select name="pid">${students().filter(p => !p.off || p.id === pid).map(p => opt(p.id, p.name, pid)).join('')}</select></label>` : ''}
+    <label class="field"><span class="lab">日期</span>${dateInput(v.date)}</label>
+    <fieldset class="places row3"><legend>地點</legend>${places().map(p => `<label><input type="radio" name="place" value="${p}"${p === v.place ? ' checked' : ''}>${shape(p)}${esc(placeName(p))}</label>`).join('')}</fieldset>
+    <div><div class="two"><label class="field"><span class="lab">開始</span><select name="start">${times(v.start)}</select></label><label class="field"><span class="lab">結束</span><select name="end">${times(v.end)}</select></label></div><p class="calc" aria-live="polite"></p></div>
+    <label class="field"><span class="lab">備註 <span class="hint">可以不填</span></span><input name="note" maxlength="60" value="${esc(s ? v.note : '')}"></label>
+    ${s ? '' : '<div class="rep"><label class="check"><input type="checkbox" name="repeat"><span class="rep-label"></span></label><div class="rep-days"></div></div>'}
+    <div class="also"></div></div>
+    <footer><p class="err" role="alert" style="width:100%"></p><button class="btn main"></button>
+    ${s ? `<button type="button" class="btn" data-act="leave" data-arg="${s.id}">${s.leave ? '取消請假' : '標請假'}</button><button type="button" class="btn danger" data-act="del" data-arg="${s.id}">刪除</button>` : ''}</footer></form>`);
+  syncShift();
+}
+const readShift = f => ({ pid: f.pid?.value || me.id, date: f.date.value, place: f.place.value, start: f.start.value, end: f.end.value, note: f.note.value.trim() });
+// Dates the form will create: the chosen day, or every same weekday of that month.
+function plan(f) {
+  const v = readShift(f);
+  if (!v.date) return [];
+  if (!f.repeat?.checked) return [{ d: v.date, on: true }];
+  return monthDays(monOf(v.date)).filter(d => dow(d) === dow(v.date)).map(d => {
+    const busy = !!overlap({ ...v, date: d });
+    return { d, busy, on: !busy && (ui.form.picks[d] ?? (d === v.date || (d >= today() && !db.holidays[d]))) };
+  });
+}
+function syncShift() {
+  const f = dlg.querySelector('form'), v = readShift(f), len = dur(v), days = plan(f).filter(x => x.on);
+  f.querySelector('.err').textContent = '';
+  f.querySelector('.calc').innerHTML = len > 0 ? `<b>${h(len)}</b> 小時` : '<span class="err">結束時間要比開始晚</span>';
+  f.querySelector('.also').innerHTML = v.date ? others(v.date, ui.form.id) : '';
+  const btn = f.querySelector('footer .main');
+  if (ui.form.id) { btn.textContent = '儲存'; return; }
+  const n = days.length;
+  btn.textContent = len > 0 && n ? (n > 1 ? `新增 ${n} 班，共 ${h(len * n)} 小時` : `新增 ${mdw(days[0].d)}，${h(len)} 小時`) : '新增';
+  f.querySelector('.rep').hidden = !v.date;
+  if (!v.date) return;
+  f.querySelector('.rep-label').textContent = `${ymName(monOf(v.date))} 每週${DOW[dow(v.date)]}都排`;
+  f.querySelector('.rep-days').innerHTML = f.repeat.checked ? plan(f).map(x => `<button type="button" data-act="repday" data-arg="${x.d}" aria-pressed="${x.on}"${x.busy ? ' disabled' : ''}>${md(x.d)}${x.busy ? '<small>已有班</small>' : db.holidays[x.d] ? '<small>假日</small>' : x.d < today() ? '<small>已過</small>' : ''}</button>`).join('') : '';
+}
+function viewPanel(s) {
+  const p = person(s.pid);
+  openPanel(`<div class="panel">${head(who(p))}<div class="body"><dl class="facts"><dt>日期</dt><dd>${mdw(s.date)}</dd><dt>時間</dt><dd>${span(s)}，${s.leave ? '請假，不算時數' : h(dur(s)) + ' 小時'}</dd><dt>地點</dt><dd>${shape(s.place)}${esc(placeName(s.place))}</dd>${s.note ? `<dt>備註</dt><dd>${esc(s.note)}</dd>` : ''}</dl>
+    <p class="info">${s.pid === me.id ? `${ymName(monOf(s.date))} 已經結算，要改請找助教。` : `這是${esc(p.name)}的班，只能看。`}</p></div></div>`);
+}
+
+/* ---------- actions ---------- */
+const ACT = {
+  logout() { signOut(''); },
+  close() { dlg.close(); },
+  undo() { if (busy) return; const u = ui.undo; toastEl.innerHTML = ''; u?.(); },
+  tab(k) { ui.tab = k; render(true); },
+  place(p) { ui.place = p; render(); },
+  show(p) { ui.show = p; render(); },
+  month(n) { const m = addMonth(monOf(ui.day), +n); ui.day = m === monOf(today()) ? today() : m + '-01'; render(); },
+  today() { ui.day = today(); render(); },
+  pick(d) { ui.day = d; render(); },
+  weekmove(n) { ui.day = clampDay(addDays(ui.day, +n)); render(); },
+  ovweek(n) { ui.week = +n ? addDays(ui.week, +n) : monday(today()); render(); },
+  day(d) { ui.day = d; ACT.add(d); },
+  add(arg) {
+    const [d, p] = arg.split('|');
+    if (isTa() || !isLocked(d)) return shiftPanel(null, d, p);
+    openPanel(`<div class="panel">${head(mdw(d))}<div class="body"><p class="info">${ymName(monOf(d))} 已經結算，不能再排班，要改請找助教。</p><div class="also" style="border:0;padding:0">${others(d)}</div></div></div>`);
+  },
+  open(id) { const s = db.shifts.find(x => x.id === id); canEdit(s) ? shiftPanel(s) : viewPanel(s); },
+  repday(d, el) { ui.form.picks[d] = el.getAttribute('aria-pressed') !== 'true'; syncShift(); dlg.querySelector(`[data-act=repday][data-arg="${d}"]`).focus(); },
+  leave(id) {
+    const s = db.shifts.find(x => x.id === id), leave = !s.leave;
+    send('setLeave', { id, leave }, () => toast(leave ? `${mdw(s.date)}標成請假，不算時數` : `${mdw(s.date)}取消請假`));
+  },
+  del(id) {
+    const s = db.shifts.find(x => x.id === id);
+    send('deleteShift', { id }, () => toast(`已刪除 ${mdw(s.date)}${span(s)}`,
+      () => send('addShifts', { ...s, dates: [s.date], undo: true }, () => toast(`已復原 ${mdw(s.date)}${span(s)}`))));
+  },
+  gift(pid) {
+    openPanel(`<form class="panel" data-form="gift" novalidate>${head('送時數')}<div class="body">
+      <label class="field"><span class="lab">送給</span><select name="pid">${students().map(p => opt(p.id, p.name, pid)).join('')}</select></label>
+      <div class="two"><label class="field"><span class="lab">幾小時</span><input name="hours" type="number" inputmode="decimal" min="0.25" step="0.25"></label><label class="field"><span class="lab">哪一天</span>${dateInput(clampDay(today()))}</label></div>
+      <label class="field"><span class="lab">備註 <span class="hint">說明原因，本人看得到</span></span><input name="note" maxlength="60"></label></div>
+      <footer><p class="err" role="alert" style="width:100%"></p><button class="btn main">送出</button></footer></form>`);
+    dlg.querySelector('[name=hours]').focus();
+  },
+  ungift(id) {
+    const g = db.gifts.find(x => x.id === id), label = `送${person(g.pid).name}的 ${h(g.hours)} 小時`;
+    send('deleteGift', { id }, () => toast(`已刪除${label}`, () => send('addGift', { ...g, undo: true }, () => toast(`已復原${label}`))));
+  },
+  newpw() { dlg.querySelector('[name=secret]').value = newPassword(); },
+  async copy(id) {
+    const p = person(id), info = `X實驗學院 多功能平台 - 排班系統\n${location.origin}${location.pathname}\nID：${p.id}\n密碼：${p.pw}`;
+    try { await navigator.clipboard.writeText(info); toast(`已複製${p.name}的網址、ID 和密碼，貼給他就好`); }
+    catch { toast('這個瀏覽器不能複製，按「修改」看他的 ID 和密碼'); }
+  },
+  person(id) {
+    const p = id ? person(id) : null, self = p?.id === me.id;
+    const free = COLORS.find(c => !db.people.some(x => x.color === c)) || COLORS[0], cur = p?.color || free;
+    openPanel(`<form class="panel" data-form="person" data-key="${esc(p?.key)}" data-was="${esc(p?.name)}" novalidate>${head(p ? '修改人員' : '新增人員')}<div class="body">
+      <div class="two"><label class="field"><span class="lab">姓名</span><input name="name" maxlength="10" value="${esc(p?.name)}"></label><label class="field"><span class="lab">系級</span><input name="dept" maxlength="12" value="${esc(p?.dept)}"></label></div>
+      <label class="field"><span class="lab">ID <span class="hint">登入用，學號或自訂都可以</span></span><input name="pid" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="20" value="${p?.noId ? '' : esc(p?.id)}"></label>
+      <div style="display:flex;gap:12px;align-items:flex-end"><label class="field" style="flex:1"><span class="lab">密碼 <span class="hint">自動產生的亂碼</span></span><input name="secret" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="30" value="${esc(p?.pw || newPassword())}"></label><button type="button" class="btn" data-act="newpw">換一組</button></div>
+      <label class="field"><span class="lab">角色</span><select name="role"${self ? ' disabled' : ''}>${opt('student', '工讀生', p?.role)}${opt('ta', '助教', p?.role)}</select></label>
+      <label class="field"><span class="lab">應排總時數 <span class="hint">空白就跟大家一樣 ${h(db.period.hours)} 小時</span></span><input name="target" type="number" inputmode="decimal" min="0" step="0.25" value="${p?.target ?? ''}"></label>
+      <fieldset class="swatches"><legend>顏色</legend>${COLORS.map((c, i) => `<label style="--c:${c}"><input type="radio" name="color" value="${c}" aria-label="顏色 ${i + 1}"${c === cur ? ' checked' : ''}></label>`).join('')}</fieldset>
+      ${p && !self ? `<label class="check"><input type="checkbox" name="off"${p.off ? ' checked' : ''}>停用（不能再登入，排過的班留著）</label>` : ''}</div>
+      <footer><p class="err" role="alert" style="width:100%"></p><button class="btn main">${p ? '儲存' : '新增'}</button></footer></form>`);
+  },
+};
+// Same shape as the ones Code.gs makes: k7mq-x3hd, no look-alike characters.
+function newPassword() {
+  const abc = 'abcdefghjkmnpqrstuvwxyz23456789', s = [...crypto.getRandomValues(new Uint32Array(8))].map(n => abc[n % abc.length]).join('');
+  return s.slice(0, 4) + '-' + s.slice(4);
+}
+const fail = (f, text) => { f.querySelector(':scope > .err, footer .err').textContent = text; };
+
+/* ---------- the sheet ---------- */
+async function call(action, args) {
+  let reply;
+  try {
+    // A plain string body keeps this a simple request; Apps Script cannot answer a CORS preflight.
+    reply = await (await fetch(API, { method: 'POST', body: JSON.stringify({ ...auth, action, args }) })).json();
+  } catch {
+    throw new Error(action === 'load' ? '連不上試算表，檢查網路後再試一次' : '連線中斷，不確定有沒有存進去，重新整理看看');
+  }
+  if (!reply.ok) throw Object.assign(new Error(reply.error), { code: reply.code });
+  db = reply.data; loadedAt = Date.now();
+}
+// Send one change, then redraw from what the sheet now holds.
+async function send(action, args, done) {
+  if (busy) return;
+  const box = dlg.open ? dlg.firstElementChild : null, form = box || document.activeElement?.closest?.('form');
+  const main = form?.querySelector('.btn.main') || form?.querySelector('.btn'), label = main?.textContent;
+  setBusy(true, form);
+  if (main) main.textContent = '儲存中…';
+  try {
+    await call(action, args);
+    dlg.close(); render(); done?.();
+  } catch (e) {
+    if (e.code === 'auth') return signOut(e.message);
+    if (main) main.textContent = label;
+    if (form?.isConnected && form.querySelector('.err')) fail(form, e.message); else { render(); toast(e.message); }
+  } finally { setBusy(false, form); }
+}
+function setBusy(on, form) {
+  busy = on;
+  document.body.classList.toggle('busy', on);
+  form?.querySelectorAll('button:not([data-act=close])').forEach(b => { on ? (b.dataset.was = b.disabled ? '1' : '', b.disabled = true) : (b.disabled = b.dataset.was === '1'); });
+}
+function signOut(notice) {
+  auth = db = me = null; ui.notice = notice;
+  try { sessionStorage.removeItem(SESSION); } catch { /* storage blocked */ }
+  dlg.close(); toastEl.innerHTML = ''; render(true);
+}
+async function signIn(cred) {
+  auth = cred;
+  await call('load');
+  me = person(db.me); ui.notice = '';
+  try { sessionStorage.setItem(SESSION, JSON.stringify(cred)); } catch { /* stay signed in until reload */ }
+  Object.assign(ui, { tab: 'home', place: 'all', mine: false, person: '', day: clampDay(today()), week: monday(clampDay(today())), show: offices()[0]?.id || places()[0] });
+  toastEl.innerHTML = ''; render(true);
+}
+
+const FORM = {
+  async login(f) {
+    if (busy) return;
+    const btn = f.querySelector('.btn.main');
+    if (!API) return fail(f, '還沒接上試算表');
+    if (!f.elements.id.value.trim() || !f.pw.value) return fail(f, '填 ID 和密碼');
+    fail(f, ''); setBusy(true, f); btn.textContent = '進入中…';
+    try { await signIn({ id: f.elements.id.value.trim(), pw: f.pw.value }); }
+    catch (e) { auth = null; fail(f, e.message); btn.textContent = '進入'; }
+    finally { setBusy(false, f); }
+  },
+  shift(f) {
+    const v = readShift(f), old = db.shifts.find(s => s.id === ui.form.id);
+    if (!v.date || !inPeriod(v.date)) return fail(f, `日期要在 ${ymName(db.period.from)}–${ymName(db.period.to)} 之間`);
+    if (dur(v) <= 0) return fail(f, '結束時間要比開始晚');
+    if (!canEdit(v)) return fail(f, `${ymName(monOf(v.date))} 已經結算，要改請找助教`);
+    const days = plan(f).filter(x => x.on).map(x => x.d);
+    if (!days.length) return fail(f, '至少選一天');
+    const hit = !old?.leave && days.map(d => overlap({ ...v, date: d }, old?.id)).find(Boolean);
+    if (hit) return fail(f, `跟 ${desc(hit)} 的班重疊了`);
+    const go = text => { ui.day = days[0]; render(); toast(text); };
+    if (old) send('editShift', { ...v, id: old.id }, () => go('已儲存'));
+    else send('addShifts', { ...v, dates: days }, () => go(days.length > 1 ? `已新增 ${days.length} 班，共 ${h(dur(v) * days.length)} 小時` : `已新增 ${mdw(days[0])}${span(v)}`));
+  },
+  gift(f) {
+    const v = { pid: f.pid.value, hours: +f.hours.value, note: f.note.value.trim(), date: f.date.value };
+    if (!(v.hours > 0)) return fail(f, '填要送幾小時');
+    if (!v.date || !inPeriod(v.date)) return fail(f, '日期要在這段期間裡');
+    if (!v.note) return fail(f, '寫一下原因');
+    send('addGift', v, () => toast(`已送${person(v.pid).name} ${h(v.hours)} 小時`));
+  },
+  person(f) {
+    const v = { key: f.dataset.key, was: f.dataset.was, name: f.elements.name.value.trim(), id: f.pid.value.trim(), dept: f.dept.value.trim(), role: f.role.value, color: f.color.value, target: f.target.value, pw: f.secret.value.trim(), off: !!f.off?.checked };
+    if (!v.name) return fail(f, '填姓名');
+    if (!v.id) return fail(f, '填 ID');
+    if (!/^[A-Za-z0-9._-]{8,30}$/.test(v.pw)) return fail(f, '密碼用 8 到 30 個英文或數字');
+    const self = v.key && v.key === me.key;
+    send('savePerson', v, () => {
+      if (self) { auth.id = v.id; auth.pw = v.pw; try { sessionStorage.setItem(SESSION, JSON.stringify(auth)); } catch { /* memory only */ } }
+      toast(v.key ? '已儲存' : `已新增${v.name}，按「複製登入資料」貼給他`);
+    });
+  },
+  period(f) {
+    const v = { from: f.from.value, to: f.to.value, hours: f.hours.value };
+    if (v.from > v.to) return fail(f, '結束的月份要在開始之後');
+    if (v.hours === '' || !(+v.hours >= 0)) return fail(f, '填總時數');
+    send('savePeriod', v, () => { ui.week = monday(clampDay(today())); toast('已儲存期間'); });
+  },
+  places(f) {
+    const names = Object.fromEntries(offices().map(o => [o.id, f.elements['place-' + o.id].value.trim()]));
+    send('savePlaces', { names }, () => toast('已儲存名稱'));
+  },
+};
+const CHANGE = {
+  mine(el) { ui.mine = el.checked; render(); },
+  person(el) { ui.person = el.value; render(); },
+  lock(el) {
+    const m = el.value, on = el.checked;
+    send('setLock', { month: m, on }, () => toast(`${ymName(m)}${on ? '鎖住了' : '打開了'}`));
+  },
+};
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-act]');
+  if (t && !t.disabled) ACT[t.dataset.act](t.dataset.arg, t);
+});
+document.addEventListener('click', e => { if (e.target.type === 'date') try { e.target.showPicker(); } catch { /* the browser opens it itself */ } });
+document.addEventListener('submit', e => { e.preventDefault(); FORM[e.target.dataset.form](e.target); });
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.type === 'date') el.nextElementSibling.textContent = el.value ? mdw(el.value) : '選日期';
+  if (el.dataset.change) return CHANGE[el.dataset.change](el);
+  if (el.form?.dataset.form !== 'shift') return;
+  if (el.name === 'date') ui.form.picks = {};
+  if (el.name === 'pid' && !ui.form.id) { const l = lastOf(el.value); el.form.start.value = l.start; el.form.end.value = l.end; }
+  syncShift();
+});
+// Click on the backdrop closes the panel; a drag that merely ends there does not.
+let downOn; dlg.addEventListener('pointerdown', e => { downOn = e.target; });
+dlg.addEventListener('click', e => { if (e.target === dlg && downOn === dlg) dlg.close(); });
+
+// Coming back to the page after a while: pick up what other people changed.
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden || !me || busy || dlg.open || Date.now() - loadedAt < 60000) return;
+  try { await call('load'); if (!dlg.open && me) render(); } catch (e) { if (e.code === 'auth') signOut(e.message); }
+});
+
+(async () => {
+  let saved = null;
+  try { saved = JSON.parse(sessionStorage.getItem(SESSION)); } catch { /* sign in by hand */ }
+  if (!saved || !API) return render();
+  document.getElementById('app').innerHTML = '<p class="loading">讀取班表中…</p>';
+  try { await signIn(saved); } catch (e) { signOut(e.message); }
+})();
+</script>
+</body>
+</html>

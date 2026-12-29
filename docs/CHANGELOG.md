@@ -1,0 +1,7 @@
+# Changelog
+
+- 2026-12-29 [網頁操作檢查](changelog/2026-12-29_browser-walkthrough-test.md)：135 項操作檢查收進 `test/`，改版後可以重跑
+- 2026-12-29 [網站名稱與字體](changelog/2026-12-29_site-name-and-fonts.md)：名稱定案，標題用霞鶩文楷，內文用 Noto Sans TC
+- 2026-12-29 [neo-brutalism 介面](changelog/2026-12-29_neo-brutalism-interface.md)：黑框色塊、日期寫全、週表對齊、每格都能加班
+- 2026-12-29 [隨機密碼](changelog/2026-12-29_random-passwords.md)：每個人一組亂碼，取消共用密碼
+- 2026-12-29 [排班系統第一版](changelog/2026-12-29_scheduling-first-version.md)：網頁、試算表端程式、測試
