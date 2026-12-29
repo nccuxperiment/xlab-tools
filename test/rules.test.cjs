@@ -85,7 +85,7 @@ test('passwords: everyone gets a random one, only the assistant sees them', () =
   const old = sample(); old.人員 = old.人員.map(r => r.slice(0, 7)); // a sheet made before the column existed
   const s = open(old), col = () => s.sheets.人員.cells.slice(1).map(r => r[7]);
   bad(s.as('an01', '')('load'), /密碼不對/); // even the first visit cannot get in without one
-  assert.equal(s.visit(), 'xlab-platform is running.');
+  assert.equal(s.visit(), 'xlab-tools is running.');
   const first = col(); assert.equal(s.sheets.人員.cells[0][7], '密碼'); assert.equal(new Set(first).size, 5);
   first.forEach(x => assert.match(x, /^[a-hjkmnp-z2-9]{4}-[a-hjkmnp-z2-9]{4}$/));
   s.visit(); assert.deepEqual(col(), first); assert.equal(s.sheets.人員.cells[0].length, 8);

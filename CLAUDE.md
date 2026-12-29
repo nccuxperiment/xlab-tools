@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-xlab-platform 是 X實驗學院的工讀生排班網站。架構、部署和規則見 `README.md`。
+xlab-tools 放 X實驗學院的各種線上工具，目前只有工讀生排班網站，之後的工具也放這裡。架構、部署和規則見 `README.md`。
 
 ## 限制
 

@@ -1,5 +1,5 @@
 /**
- * xlab-platform backend. Lives inside the Google Sheet (Extensions > Apps Script) and is
+ * xlab-tools backend. Lives inside the Google Sheet (Extensions > Apps Script) and is
  * deployed as a web app; the page on GitHub Pages posts JSON to it.
  *
  * Every rule is enforced here, not in the page: who may edit what, locked months, overlaps.
@@ -26,13 +26,13 @@ const LOG_SHOWN = 30;
 // Opening the web app address once after deploying fills in everyone's password.
 function doGet() {
   const lock = LockService.getScriptLock();
-  let out = 'xlab-platform is running.';
+  let out = 'xlab-tools is running.';
   try {
     if (!lock.tryLock(20000)) throw fail('busy, try again');
     load();
     SpreadsheetApp.flush();
   } catch (err) {
-    out = 'xlab-platform: ' + err.message;
+    out = 'xlab-tools: ' + err.message;
   } finally {
     lock.releaseLock();
   }
