@@ -114,6 +114,9 @@ test('signing in uses a copy, and only for looking', () => {
   // Changed without onEdit: a sign-in can still show the old copy, the read right after it cannot.
   good(quick('an01')); s.sheets.班表.deleteRow(2); assert.equal(good(quick('an01')).shifts.length, 4);
   assert.equal(good(s.as('an01')('load')).shifts.length, 3); assert.equal(good(quick('an01')).shifts.length, 3);
+  // Someone whose row was deleted by hand is refused by the real read, which also replaces the copy.
+  const gone = open(sample()); good(gone.quick('zhe02')); gone.sheets.人員.deleteRow(4); good(gone.quick('zhe02'));
+  bad(gone.as('zhe02')('load'), /找不到/); bad(gone.quick('zhe02'), /找不到/);
   // ...and a change is checked against the sheet, and written to the right row.
   s.sheets.班表.cells.push(['s9', 'an01', '2027-03-15', '10:00', '11:00', 'xba', '', '']); s.sheets.班表.max++;
   bad(s.as('an01')('addShifts', shift), /重疊/);

@@ -63,9 +63,10 @@ function doPost(e) {
 const reply = out => ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 
 function handle(req) {
-  const db = load();
+  const db = load(), looking = !req.action || req.action === 'load';
+  if (looking) keepCopy(db); // before signing in: someone removed from the sheet must leave the copy too
   const me = signIn(db, req);
-  if (!req.action || req.action === 'load') { keepCopy(db); return view(db, me); }
+  if (looking) return view(db, me);
   const act = Object.prototype.hasOwnProperty.call(ACTIONS, req.action) && ACTIONS[req.action];
   if (!act) throw fail('網頁版本太舊，重新整理一次');
   if (act.ta && me.role !== 'ta') throw fail('只有助教可以改');
