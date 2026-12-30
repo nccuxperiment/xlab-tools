@@ -8,6 +8,8 @@ const server = http.createServer((req, res) => {
     req.on('end', () => setTimeout(() => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(book.post(body))); }, +process.env.DELAY || 0));
     return;
   }
+  // For the tests: DELETE /班表/2 removes that row the way someone would by hand in the sheet.
+  if (req.method === 'DELETE') { const [, tab, row] = decodeURI(req.url).split('/'); book.sheets[tab].deleteRow(+row); return res.end(); }
   res.setHeader('content-type', 'text/html; charset=utf-8');
   res.end(fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8').replace(/const API = '.*';/, "const API = '/api';"));
 });

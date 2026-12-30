@@ -99,6 +99,55 @@ test('passwords: everyone gets a random one, only the assistant sees them', () =
   assert.doesNotMatch(JSON.stringify(s.sheets.異動紀錄.cells), new RegExp(first[1] + '|pear-9999'));
 });
 
+test('signing in uses a copy, and only for looking', () => {
+  const s = open(sample()), TAB_COUNT = 8, count = () => s.reads.splice(0).length, quick = s.quick;
+  const real = good(quick('an01')); assert.equal(real.copy, undefined); assert.equal(count(), TAB_COUNT);
+  assert.deepEqual(good(quick('an01')), { ...real, copy: true }); assert.equal(count(), 0);
+  assert.doesNotMatch(JSON.stringify(good(quick('an01'))), /ta01|an01|zhe02|old03|test-pw|場佈|115|資科/);
+  bad(quick('an01', 'x'), /密碼不對/); bad(quick('old03'), /停用/); bad(quick('nobody'), /找不到/); assert.equal(count(), TAB_COUNT * 3);
+
+  // Typed in the sheet: the next sign-in already has it, new passwords and disabled people included.
+  good(quick('an01')); s.type('班表', 2, 5, '18:00'); assert.equal(good(quick('an01')).shifts[0].end, '18:00');
+  good(quick('zhe02')); s.type('人員', 4, 8, 'changed-pw'); bad(quick('zhe02'), /密碼不對/); good(quick('zhe02', 'changed-pw'));
+  s.type('人員', 4, 7, '是'); bad(quick('zhe02', 'changed-pw'), /停用/); s.type('人員', 4, 7, '');
+
+  // Changed without onEdit: a sign-in can still show the old copy, the read right after it cannot.
+  good(quick('an01')); s.sheets.班表.deleteRow(2); assert.equal(good(quick('an01')).shifts.length, 4);
+  assert.equal(good(s.as('an01')('load')).shifts.length, 3); assert.equal(good(quick('an01')).shifts.length, 3);
+  // ...and a change is checked against the sheet, and written to the right row.
+  s.sheets.班表.cells.push(['s9', 'an01', '2027-03-15', '10:00', '11:00', 'xba', '', '']); s.sheets.班表.max++;
+  bad(s.as('an01')('addShifts', shift), /重疊/);
+  s.sheets.班表.deleteRow(2); good(s.as('an01')('setLeave', { id: 's4', leave: false }));
+  assert.deepEqual(s.sheets.班表.cells.slice(1).filter(r => r[0]).map(r => [r[0], r[6]]), [['s3', ''], ['s4', ''], ['s9', '']]);
+});
+
+test('after every kind of save, the answer and the copy match the sheet', () => {
+  const s = open(sample()), ta = s.as('ta01'), id = d => d.shifts.find(x => x.date === '2027-03-15').id;
+  let d = good(ta('load')); const an = d.people.find(p => p.id === 'an01');
+  const steps = [
+    ['addShifts', () => ({ ...shift, pid: 'an01' }), '班表'], ['editShift', () => ({ ...shift, pid: 'zhe02', id: id(d), end: '11:00' }), '班表'],
+    ['setLeave', () => ({ id: id(d), leave: true }), '班表'], ['deleteShift', () => ({ id: id(d) }), '班表'],
+    ['addGift', () => ({ pid: 'an01', hours: 1, date: '2027-03-01', note: 'x' }), '送時數'], ['deleteGift', () => ({ id: 'g1' }), '送時數'],
+    ['savePerson', () => ({ ...an, was: an.name, id: 'an99', pw: 'new-pass-1' }), '人員', '班表', '送時數'],
+    ['savePeriod', () => ({ from: '2027-03', to: '2027-05', hours: 66 }), '期間'], ['savePlaces', () => ({ names: { main: 'A', xba: 'B' } }), '辦公室'],
+    ['setLock', () => ({ month: '2027-04', on: true }), '設定'],
+  ];
+  for (const [action, args, ...tabs] of steps) {
+    s.reads.length = 0; d = good(ta(action, args()));
+    assert.deepEqual(s.reads.slice(8).sort(), [...tabs, '異動紀錄'].sort(), action);
+    assert.deepEqual(good(s.quick('ta01')), { ...d, copy: true }, action); assert.deepEqual(good(ta('load')), d, action);
+  }
+  bad(s.quick('an01'), /找不到/); good(s.quick('an99', 'new-pass-1'));
+});
+
+test('a schedule too big for a copy still works', () => {
+  const t = sample();
+  for (let i = 0; i < 1500; i++) t.班表.push(['b' + i, 'zhe02', '2027-05-03', '09:00', '10:00', 'main', '', '']);
+  const s = open(t), stop = console.error; console.error = () => {};
+  try { assert.equal(good(s.quick('an01')).copy, undefined); assert.equal(good(s.quick('an01')).copy, undefined); good(s.as('an01')('addShifts', shift)); assert.equal(s.kept.size, 0); }
+  finally { console.error = stop; }
+});
+
 test('rows typed by hand still work', () => {
   const t = sample();
   t.班表.push(['', 'AN01', '2027/3/8', '9:00', '10:30', 'main', 'v', ''], ['s1', 'an01', new Date('2027-03-09T00:00:00+08:00'), new Date('1899-12-30T09:00:00+08:00'), '12:00', 'main', '', ''], ['', 'an01', 'someday', '', '', '', '', '']);

@@ -398,10 +398,15 @@ dialog::backdrop { background: rgb(17 17 17 / .45); }
 }
 
 /* ---------- waiting for the sheet ---------- */
-.loading { padding: 40vh 20px 0; text-align: center; }
 .btn:disabled { opacity: .55; }
-.busy::before { content: ""; position: fixed; z-index: 100; top: 0; left: 0; right: 0; height: 5px; background: var(--blue); transform-origin: left; animation: wait 1.6s ease-in-out infinite; }
-@keyframes wait { 0% { transform: scaleX(0); } 70% { transform: scaleX(.85); } 100% { transform: scaleX(1); opacity: 0; } }
+.loading { padding: 40vh 20px 0; text-align: center; }
+.wait { position: fixed; inset: auto auto 28px 28px; z-index: 100; width: 52px; height: 52px; margin: 0; padding: 0; overflow: visible; display: grid; place-items: center; background: #fff; border: var(--line); box-shadow: var(--drop-s); color: var(--ink); pointer-events: none; }
+.wait[hidden] { display: none; }
+.wait svg { width: 34px; height: 34px; }
+@media (prefers-reduced-motion: no-preference) {
+  .wait svg { animation: turn 2.4s linear infinite; }
+  @keyframes turn { to { transform: rotate(360deg); } }
+}
 
 /* ---------- tablet ---------- */
 @media (max-width: 1199px) {
@@ -501,6 +506,8 @@ dialog::backdrop { background: rgb(17 17 17 / .45); }
   .panel footer { padding: 12px 19px calc(15px + env(safe-area-inset-bottom)) 16px; }
   .places.row3 { display: flex; flex-wrap: wrap; }
   .places.row3 label { flex: 1 1 auto; padding: 4px 8px; gap: 6px; font-size: 14px; line-height: 1.3; }
+  .wait { left: 16px; bottom: calc(88px + env(safe-area-inset-bottom)); }
+  .toast:not(:empty) ~ .wait { bottom: calc(146px + env(safe-area-inset-bottom)); }
   .toast { bottom: calc(84px + env(safe-area-inset-bottom)); width: calc(100vw - 32px); justify-content: space-between; }
 }
 </style>
@@ -509,6 +516,7 @@ dialog::backdrop { background: rgb(17 17 17 / .45); }
 <div id="app"></div>
 <dialog id="dlg"></dialog>
 <div class="toast" id="toast" role="status"></div>
+<div class="wait" id="wait" role="status" popover="manual" hidden><svg viewBox="-12 -12 24 24" aria-hidden="true"><path stroke="currentColor" stroke-width="4.6" d="M0-11V11M-11 0H11M-7.8-7.8 7.8 7.8M-7.8 7.8 7.8-7.8"/><circle r="5.6" fill="none" stroke="currentColor" stroke-width="4.4"/><circle r="3.4" fill="#fff"/></svg><span class="sr"></span></div>
 
 <script>
 'use strict';
@@ -517,7 +525,7 @@ dialog::backdrop { background: rgb(17 17 17 / .45); }
    The sheet also enforces every rule; checks here only save a round trip. */
 
 // The web app address from Apps Script > Deploy. Not a secret.
-const API = 'https://script.google.com/macros/s/AKfycbwR3Uu2RN2PKz4iJVRAYrN6B5Iu1MNoq5o5KKjOV7uwlWLe900jU2HvbSif1WrycIVM/exec';
+const API = 'https://script.google.com/macros/s/AKfycbxI1YWKGvCisukwHQcybgDGi5qOS5gvHm0_GOkHI9dxcIwmZlO7TzGze_tTShiV_Th9/exec';
 const SESSION = 'xlab-tools-login';
 const DOW = ['日', '一', '二', '三', '四', '五', '六'];
 // First five come from the XBachelor logo, the rest extend the set.
@@ -542,7 +550,7 @@ const h = n => String(Math.round(n * 100) / 100);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /* ---------- state ---------- */
-let db = null, me = null, auth = null, busy = false, loadedAt = 0;
+let db = null, me = null, auth = null, busy = false, loadedAt = 0, calls = 0;
 const ui = { tab: 'home', place: 'all', mine: false, person: '', day: '', week: '', show: '', undo: null, form: null, notice: '' };
 
 const person = id => db.people.find(p => p.id === id) || { id, name: '（已移除）', color: COLORS[9] };
@@ -789,7 +797,7 @@ function toast(text, undo) {
   toastTimer = setTimeout(() => { toastEl.innerHTML = ''; }, undo ? 8000 : 4000);
 }
 const head = t => `<header><h2>${t}</h2><button type="button" class="icon" data-act="close" aria-label="關閉">${I.close}</button></header>`;
-function openPanel(html) { dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); }
+function openPanel(html) { dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); liftWait(); }
 const others = (d, skip) => {
   const l = db.shifts.filter(s => s.date === d && s.id !== skip).sort((x, y) => x.place.localeCompare(y.place) || byTime(x, y));
   return l.length ? `<h3>${mdw(d)}已經有的班</h3><ul>${l.map(s => `<li>${dot(person(s.pid))}${esc(person(s.pid).name)}　${span(s)}　${esc(placeName(s.place))}${s.leave ? '（請假）' : ''}</li>`).join('')}</ul>` : `<h3>${mdw(d)}還沒有人排班</h3>`;
@@ -917,50 +925,67 @@ function newPassword() {
 const fail = (f, text) => { f.querySelector(':scope > .err, footer .err').textContent = text; };
 
 /* ---------- the sheet ---------- */
-async function call(action, args) {
+// Returns false when the answer came too late: something newer was asked, or the person signed out.
+async function call(action, args, quick) {
+  const n = ++calls;
   let reply;
   try {
     // A plain string body keeps this a simple request; Apps Script cannot answer a CORS preflight.
-    reply = await (await fetch(API, { method: 'POST', body: JSON.stringify({ ...auth, action, args }) })).json();
+    reply = await (await fetch(API, { method: 'POST', body: JSON.stringify({ ...auth, action, args, quick }) })).json();
   } catch {
     throw new Error(action === 'load' ? '連不上試算表，檢查網路後再試一次' : '連線中斷，不確定有沒有存進去，重新整理看看');
   }
+  if (n !== calls) return false;
   if (!reply.ok) throw Object.assign(new Error(reply.error), { code: reply.code });
   db = reply.data; loadedAt = Date.now();
+  return true;
+}
+// Pick up what changed in the sheet without making anyone wait.
+async function refresh() {
+  const was = JSON.stringify({ ...db, copy: undefined });
+  try { if (await call('load') && JSON.stringify(db) !== was) render(); }
+  catch (e) { if (e.code === 'auth') signOut(e.message); }
 }
 // Send one change, then redraw from what the sheet now holds.
 async function send(action, args, done) {
   if (busy) return;
   const box = dlg.open ? dlg.firstElementChild : null, form = box || document.activeElement?.closest?.('form');
   const main = form?.querySelector('.btn.main') || form?.querySelector('.btn'), label = main?.textContent;
-  setBusy(true, form);
+  setBusy(true, form, '儲存中…');
   if (main) main.textContent = '儲存中…';
   try {
-    await call(action, args);
-    dlg.close(); render(); done?.();
+    if (!await call(action, args)) return;
+    if (dlg.firstElementChild === box) dlg.close(); // not a panel opened while waiting
+    render(); done?.();
   } catch (e) {
     if (e.code === 'auth') return signOut(e.message);
     if (main) main.textContent = label;
     if (form?.isConnected && form.querySelector('.err')) fail(form, e.message); else { render(); toast(e.message); }
   } finally { setBusy(false, form); }
 }
-function setBusy(on, form) {
+// The gear in the corner. It is a popover because an open panel covers everything else; the last one shown is on top.
+const waitEl = document.getElementById('wait');
+const liftWait = () => { waitEl.hidePopover?.(); if (busy) waitEl.showPopover?.(); };
+function setBusy(on, form, words) {
   busy = on;
-  document.body.classList.toggle('busy', on);
+  waitEl.hidden = !on;
+  liftWait();
+  waitEl.querySelector('span').textContent = on ? words : '';
   form?.querySelectorAll('button:not([data-act=close])').forEach(b => { on ? (b.dataset.was = b.disabled ? '1' : '', b.disabled = true) : (b.disabled = b.dataset.was === '1'); });
 }
 function signOut(notice) {
-  auth = db = me = null; ui.notice = notice;
+  calls++; auth = db = me = null; ui.notice = notice;
   try { sessionStorage.removeItem(SESSION); } catch { /* storage blocked */ }
   dlg.close(); toastEl.innerHTML = ''; render(true);
 }
 async function signIn(cred) {
   auth = cred;
-  await call('load');
+  if (!await call('load', undefined, true)) return;
   me = person(db.me); ui.notice = '';
   try { sessionStorage.setItem(SESSION, JSON.stringify(cred)); } catch { /* stay signed in until reload */ }
   Object.assign(ui, { tab: 'home', place: 'all', mine: false, person: '', day: clampDay(today()), week: monday(clampDay(today())), show: offices()[0]?.id || places()[0] });
   toastEl.innerHTML = ''; render(true);
+  if (db.copy) refresh();
 }
 
 const FORM = {
@@ -969,7 +994,7 @@ const FORM = {
     const btn = f.querySelector('.btn.main');
     if (!API) return fail(f, '還沒接上試算表');
     if (!f.elements.id.value.trim() || !f.pw.value) return fail(f, '填 ID 和密碼');
-    fail(f, ''); setBusy(true, f); btn.textContent = '進入中…';
+    fail(f, ''); setBusy(true, f, '讀取班表中…'); btn.textContent = '進入中…';
     try { await signIn({ id: f.elements.id.value.trim(), pw: f.pw.value }); }
     catch (e) { auth = null; fail(f, e.message); btn.textContent = '進入'; }
     finally { setBusy(false, f); }
@@ -1045,9 +1070,9 @@ let downOn; dlg.addEventListener('pointerdown', e => { downOn = e.target; });
 dlg.addEventListener('click', e => { if (e.target === dlg && downOn === dlg) dlg.close(); });
 
 // Coming back to the page after a while: pick up what other people changed.
-document.addEventListener('visibilitychange', async () => {
+document.addEventListener('visibilitychange', () => {
   if (document.hidden || !me || busy || dlg.open || Date.now() - loadedAt < 60000) return;
-  try { await call('load'); if (!dlg.open && me) render(); } catch (e) { if (e.code === 'auth') signOut(e.message); }
+  refresh();
 });
 
 (async () => {
@@ -1055,7 +1080,8 @@ document.addEventListener('visibilitychange', async () => {
   try { saved = JSON.parse(sessionStorage.getItem(SESSION)); } catch { /* sign in by hand */ }
   if (!saved || !API) return render();
   document.getElementById('app').innerHTML = '<p class="loading">讀取班表中…</p>';
-  try { await signIn(saved); } catch (e) { signOut(e.message); }
+  setBusy(true, null, '讀取班表中…');
+  try { await signIn(saved); } catch (e) { signOut(e.message); } finally { setBusy(false); }
 })();
 </script>
 </body>

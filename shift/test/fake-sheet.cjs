@@ -2,8 +2,8 @@
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), crypto = require('node:crypto');
 
 class Sheet {
-  constructor(rows) { this.cells = rows.map(r => [...r]); this.max = Math.max(rows.length, 3); }
-  getDataRange() { return this.getRange(1, 1, Math.max(this.getLastRow(), 1), this.cells[0].length); }
+  constructor(rows, name, reads) { this.name = name; this.reads = reads; this.cells = rows.map(r => [...r]); this.max = Math.max(rows.length, 3); }
+  getDataRange() { this.reads.push(this.name); return this.getRange(1, 1, Math.max(this.getLastRow(), 1), this.cells[0].length); }
   getLastRow() { let n = this.cells.length; while (n && this.cells[n - 1].every(v => v === '' || v == null)) n--; return n; }
   getMaxRows() { return this.max; }
   getMaxColumns() { return this.cells[0].length; }
@@ -32,12 +32,17 @@ class Sheet {
 }
 
 function open(tabs) {
-  const sheets = Object.fromEntries(Object.entries(tabs).map(([k, rows]) => [k, new Sheet(rows)]));
+  const reads = [], kept = new Map(); // every tab read, and what the script cache holds
+  const sheets = Object.fromEntries(Object.entries(tabs).map(([k, rows]) => [k, new Sheet(rows, k, reads)]));
   const ss = { getSheetByName: n => sheets[n] || null, getSpreadsheetTimeZone: () => 'Asia/Taipei' };
   const context = vm.createContext({
     console,
     SpreadsheetApp: { getActive: () => ss, flush() {} },
     LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
+    CacheService: { getScriptCache: () => ({
+      get: k => kept.get(k) ?? null, remove: k => { kept.delete(k); },
+      put(k, v) { if (Buffer.byteLength(v) > 100 * 1024) throw new Error('Argument too large: value'); kept.set(k, v); },
+    }) },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: s => ({ text: s, setMimeType() { return this; } }) },
     Utilities: {
       getUuid: () => crypto.randomUUID(),
@@ -52,7 +57,9 @@ function open(tabs) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../apps-script/Code.gs'), 'utf8'), context);
   const post = body => JSON.parse(context.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } }).text);
   const visit = () => context.doGet().text;
-  return { sheets, post, visit, as: (id, pw = 'test-pw') => (action, args) => post({ id, pw, action, args }) };
+  // Someone typing in the sheet. Deleting a row by hand does not reach onEdit, so tests do that on `sheets`.
+  const type = (tab, row, col, v) => { sheets[tab].getRange(row, col).setValue(v); context.onEdit(); };
+  return { sheets, reads, kept, type, post, visit, as: (id, pw = 'test-pw') => (action, args) => post({ id, pw, action, args }), quick: (id, pw = 'test-pw') => post({ id, pw, action: 'load', quick: true }) };
 }
 
 // Made-up people, same tabs as the real spreadsheet.

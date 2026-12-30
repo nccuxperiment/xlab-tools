@@ -46,6 +46,8 @@ async function start(t, port, width, height) {
       },
       async reload(ready = '.sum') { await page.reload(); await page.waitForSelector(ready); },
       save: () => u.act('dialog .main'),
+      // What the gear says, if it is on screen in the bottom left corner and lifted above panels.
+      waiting: () => u.run(`(()=>{const r=waitEl.getBoundingClientRect();return r.width&&r.left<40&&r.bottom<innerHeight&&r.top>innerHeight/2&&waitEl.matches(':popover-open')?waitEl.textContent:''})()`),
       async addOn(day, from, to) {
         await u.run(`ui.day='${day}';render()`); await page.locator('[data-act=add]:visible').first().click();
         await page.selectOption('[name=start]', from); await page.selectOption('[name=end]', to);
@@ -77,7 +79,8 @@ async function student({ open, check, done }) {
   // Every Monday in March: 03-08, 03-15 and 03-22. 03-01 is past, 03-29 is taken out by hand.
   await an.addOn('2027-03-15', '09:00', '12:00'); await page.check('[name=repeat]');
   await page.click('[data-act=repday][data-arg="2027-03-29"]');
-  await page.click('dialog .main'); check('button says it is saving', await an.text('dialog .main') === '儲存中…'); await an.idle();
+  await page.click('dialog .main'); check('button says it is saving', await an.text('dialog .main') === '儲存中…');
+  check('gear while saving', (await an.waiting()) === '儲存中…'); await an.idle(); check('gear gone', !await an.waiting());
   const march = await an.run(`db.shifts.filter(s=>s.start==='09:00'&&s.date.startsWith('2027-03')).length`);
   check('weekly shifts', march === 3 && await an.short() === first - 9, `${march} ${await an.short()}`);
   check('dialog closed', !await an.run('dlg.open'));
@@ -94,7 +97,15 @@ async function student({ open, check, done }) {
   await an.openShift(other); check('others are read only', (await an.text('dialog')).includes('只能看')); await page.click('[data-act=close]');
   await an.run(`send('deleteShift',{id:'${other}'})`); await an.idle();
   check('server refuses changing others', (await an.text('#toast')).includes('只能改自己的班'));
-  await an.reload(); check('still signed in after reload', await an.short() === first - 6);
+  await page.reload(); check('gear while reading', (await an.waiting()) === '讀取班表中…');
+  await page.waitForSelector('.sum'); check('still signed in after reload', await an.short() === first - 6);
+
+  // Nothing is blocked while saving: closing the panel and opening another one keeps that one open.
+  await page.route('**/api', async r => { await new Promise(done => setTimeout(done, 1500)); await r.continue(); });
+  await an.addOn('2027-03-24', '09:00', '10:00'); await page.click('dialog .main'); await page.click('[data-act=close]');
+  check('gear after closing the panel', (await an.waiting()) === '儲存中…');
+  await an.openShift('s1'); check('gear over the next panel', (await an.waiting()) === '儲存中…'); await an.idle();
+  check('next panel stays open', await an.run('dlg.open') && await an.run(`db.shifts.some(s=>s.date==='2027-03-24')`)); await page.click('[data-act=close]'); await page.unroute('**/api');
 
   // Two people save at the same moment.
   const zhe = await open(); await zhe.signIn('zhe02');
@@ -108,9 +119,14 @@ async function student({ open, check, done }) {
   await old.addOn('2027-03-19', '15:00', '17:00'); await old.save();
   check('overlap refused, form kept', (await old.error()).includes('重疊') && await old.run('dlg.open') && await old.page.locator('dialog .main').isEnabled());
 
+  // A row deleted by hand in the sheet: signing in may show it for a moment, then it goes by itself.
+  await fetch(page.url() + '班表/2', { method: 'DELETE' }); await an.reload();
+  await page.waitForFunction(() => !db.copy); check('row deleted by hand disappears', !await an.run(`db.shifts.some(s=>s.id==='s1')`) && !await an.waiting());
+
   await page.route('**/api', r => r.abort());
   await an.addOn('2027-03-26', '14:00', '16:00'); await an.save(); check('offline message', (await an.error()).includes('連線中斷'));
   await page.unroute('**/api');
+  check('gear gone after an error', !await an.waiting());
   await an.save(); check('retry works', await an.run(`db.shifts.some(s=>s.date==='2027-03-26')`));
   done();
 }

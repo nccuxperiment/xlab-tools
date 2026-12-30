@@ -1,5 +1,6 @@
 # Changelog
 
+- 2026-12-30 [登入和存檔加快、等待齒輪](changelog/2026-12-30_faster-sheet-and-waiting-gear.md)：少讀幾次試算表，等待時左下角有齒輪在轉
 - 2026-12-30 [接上正式試算表](changelog/2026-12-30_connect-live-sheet.md)：試算表端部署好，網站可以登入
 - 2026-12-30 [網頁放上 GitHub Pages](changelog/2026-12-30_github-pages.md)：公開 repo 建好，還沒接上試算表；部署方法寫成 `docs/deployment.md`
 - 2026-12-30 [試算表換到專用帳號](changelog/2026-12-30_sheet-in-dedicated-account.md)：重新建一份，只有專用帳號看得到

@@ -43,6 +43,8 @@ function doGet() {
 }
 
 function doPost(e) {
+  const quick = fromCopy(e);
+  if (quick) return reply({ ok: true, data: quick });
   const lock = LockService.getScriptLock();
   let out;
   try {
@@ -56,18 +58,21 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
-  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+  return reply(out);
 }
+const reply = out => ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 
 function handle(req) {
   const db = load();
   const me = signIn(db, req);
-  if (!req.action || req.action === 'load') return view(db, me);
+  if (!req.action || req.action === 'load') { keepCopy(db); return view(db, me); }
   const act = Object.prototype.hasOwnProperty.call(ACTIONS, req.action) && ACTIONS[req.action];
   if (!act) throw fail('網頁版本太舊，重新整理一次');
   if (act.ta && me.role !== 'ta') throw fail('只有助教可以改');
+  cache().remove(COPY);
   act.run(db, me, req.args || {});
-  const next = load();
+  const next = load(db);
+  keepCopy(next);
   // A person may have just changed their own ID.
   return view(next, next.people.find(p => p.row === me.row));
 }
@@ -86,6 +91,38 @@ function signIn(db, req) {
   if (String(req.pw || '').trim() !== me.pw) throw fail('密碼不對', 'auth');
   if (me.off) throw fail('這個 ID 已經停用，請跟助教確認', 'auth');
   return me;
+}
+
+/* ---------- a copy for signing in fast ---------- */
+
+// Reading every tab takes seconds, so the last read is kept for up to six hours. It is only ever
+// used to show the schedule, never to check a change. Rows deleted by hand do not call onEdit, so
+// the page asks again without `quick` right after showing a copy.
+// The copy holds passwords: the script cache is private to this script, never return it as it is.
+const COPY = 'copy';
+const cache = () => CacheService.getScriptCache();
+
+function keepCopy(db) {
+  const inPeriod = r => r.date.slice(0, 7) >= db.period.from && r.date.slice(0, 7) <= db.period.to;
+  const copy = Object.assign({}, db, { t: undefined, shifts: db.shifts.filter(inPeriod), gifts: db.gifts.filter(inPeriod) });
+  try { cache().put(COPY, JSON.stringify(copy), 21600); }
+  catch (err) { cache().remove(COPY); console.error('no copy kept: ' + err.message); } // over 100 KB
+}
+// Anything unusual, a wrong password included, is left to a real read of the sheet.
+function fromCopy(e) {
+  try {
+    const req = JSON.parse(e.postData.contents);
+    const kept = req.action === 'load' && req.quick && cache().get(COPY);
+    if (!kept) return null;
+    const db = JSON.parse(kept);
+    return Object.assign(view(db, signIn(db, req)), { copy: true });
+  } catch (err) {
+    return null;
+  }
+}
+// Google calls this when someone types in the sheet.
+function onEdit() {
+  cache().remove(COPY);
 }
 
 /* ---------- reading the sheet ---------- */
@@ -142,9 +179,10 @@ function clock(v) {
   return m && (m[1] < 24 || (m[1] == 24 && m[2] === '00')) && m[2] < 60 ? pad(m[1]) + ':' + m[2] : '';
 }
 
-function load() {
+// After a change, pass what was read before it: only the tabs that were written to are read again.
+function load(before) {
   const t = {};
-  for (const k in TABS) t[k] = table(k);
+  for (const k in TABS) t[k] = before && !before.t[k].changed ? before.t[k] : table(k);
   ['shifts', 'gifts', 'places'].forEach(k => fillIds(t[k]));
 
   fillPasswords(t.people);
@@ -236,6 +274,7 @@ const cell = v => typeof v === 'string' ? v.replace(/^=/, '＝').replace(/^\+/, 
 
 function insert(t, objs) {
   if (!objs.length) return;
+  t.changed = true;
   const first = t.sheet.getLastRow() + 1, short = first + objs.length - 1 - t.sheet.getMaxRows();
   if (short > 0) t.sheet.insertRowsAfter(t.sheet.getMaxRows(), short);
   const range = t.sheet.getRange(first, 1, objs.length, t.width);
@@ -246,12 +285,14 @@ function insert(t, objs) {
   range.setValues(objs.map(o => { const r = blank(); for (const k in o) if (k in t.at) r[t.at[k]] = cell(o[k]); return r; }));
 }
 function update(t, row, obj) {
+  t.changed = true;
   for (const k in obj) {
     if (!(k in t.at)) continue;
     t.sheet.getRange(row, t.at[k] + 1).setNumberFormat(NUMERIC.indexOf(k) < 0 ? '@' : 'General').setValue(cell(obj[k]));
   }
 }
 function remove(t, row) {
+  t.changed = true;
   // Sheets refuses to delete the last unfrozen row.
   if (t.sheet.getMaxRows() - t.sheet.getFrozenRows() <= 1) t.sheet.insertRowsAfter(t.sheet.getMaxRows(), 1);
   t.sheet.deleteRow(row);
