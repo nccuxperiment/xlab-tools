@@ -13,7 +13,6 @@
 
 - [ ] 萬事屋阿泰：用專用帳號，在新試算表部署 `shift/apps-script/Code.gs`（步驟在 [README](../README.md)），把 `/exec` 網址交給 session
 - [ ] 把網址填進 `shift/index.html` 的 `API`，連正式試算表測一輪：能不能連、速度、同時存檔
-- [ ] 建公開 repo `nccuxperiment/xlab-tools`、push、開 GitHub Pages
 - [ ] 助教：填每個工讀生的 ID 和應排總時數，按「複製登入資料」貼給本人
 - [ ] 用實際的手機，工讀生和助教介面各走一輪
 
