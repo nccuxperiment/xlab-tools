@@ -11,8 +11,7 @@
 
 ## 接著：上線（設計定案後）
 
-- [ ] 萬事屋阿泰：用專用帳號把試算表建立副本，在副本裡把大辦公室那一列拖到最上面、把「人員」分頁助教的姓名改成「大總管」、刪掉已經不用的共用密碼（「設定」分頁那一列，和「說明」分頁提到它的那句）
-- [ ] 萬事屋阿泰：在副本部署 `shift/apps-script/Code.gs`（步驟在 [README](../README.md)），把 `/exec` 網址交給 session
+- [ ] 萬事屋阿泰：用專用帳號，在新試算表部署 `shift/apps-script/Code.gs`（步驟在 [README](../README.md)），把 `/exec` 網址交給 session
 - [ ] 把網址填進 `shift/index.html` 的 `API`，連正式試算表測一輪：能不能連、速度、同時存檔
 - [ ] 建公開 repo `nccuxperiment/xlab-tools`、push、開 GitHub Pages
 - [ ] 助教：填每個工讀生的 ID 和應排總時數，按「複製登入資料」貼給本人
@@ -22,7 +21,3 @@
 
 - [ ] 萬事屋阿泰：說明需求：誰提供諮詢、開放給誰預約、預約時要填什麼、要不要審核或通知
 - [ ] 寫計畫：來預約的人沒有事先發的 ID 和密碼，不能沿用排班系統的登入方式；預約者的個人資料怎麼存、誰看得到也要先定
-
-## 留給 HQ
-
-- [ ] 專案改名 `xlab-tools`（原名 `xlab-shift`，2026-12-29 定）：本機資料夾、HQ `.gitignore`、`CLAUDE.md` 的衛星清單、`2_Projects/context.md`、Planner 專案資料夾一起改

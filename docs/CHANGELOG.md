@@ -1,5 +1,6 @@
 # Changelog
 
+- 2026-12-30 [試算表換到專用帳號](changelog/2026-12-30_sheet-in-dedicated-account.md)：重新建一份，只有專用帳號看得到
 - 2026-12-29 [改名 xlab-tools，排班系統搬進 shift/](changelog/2026-12-29_xlab-tools-one-folder-per-tool.md)：一個工具一個資料夾，各有自己的網址
 - 2026-12-29 [網頁操作檢查](changelog/2026-12-29_browser-walkthrough-test.md)：135 項操作檢查收進 `test/`，改版後可以重跑
 - 2026-12-29 [網站名稱與字體](changelog/2026-12-29_site-name-and-fonts.md)：名稱定案，標題用霞鶩文楷，內文用 Noto Sans TC

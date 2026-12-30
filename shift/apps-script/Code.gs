@@ -5,6 +5,9 @@
  * Every rule is enforced here, not in the page: who may edit what, locked months, overlaps.
  * An ID plus a password is a login, so students never receive other people's IDs, passwords,
  * target hours, granted hours or the change log. Anyone without a password gets a random one the next time the sheet is read.
+ *
+ * Ask for access to this one spreadsheet only, not every spreadsheet the owner has.
+ * @OnlyCurrentDoc
  */
 
 // Columns are found by header text, so they can be reordered in the sheet.
