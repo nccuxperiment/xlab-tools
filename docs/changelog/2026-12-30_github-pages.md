@@ -4,6 +4,7 @@
 
 - 建公開 repo `nccuxperiment/xlab-tools`，從 `main` 的根目錄發布
 - 排班系統的網址：https://nccuxperiment.github.io/xlab-tools/shift/ ，之後 push 到 `main` 就會更新
+- 部署方法集中寫在 [deployment.md](../deployment.md)，README 只留連結；以後所有工具都照同一份做
 
 ## 驗證
 

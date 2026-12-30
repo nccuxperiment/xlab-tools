@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-xlab-tools 放 X實驗學院的各種線上工具，一個工具一個資料夾。目前只有工讀生排班網站，在 `shift/`；下面提到的 `index.html`、`Code.gs`、`test/` 都是它的。架構、部署和規則見 `README.md`。
+xlab-tools 放 X實驗學院的各種線上工具，一個工具一個資料夾。目前只有工讀生排班網站，在 `shift/`；下面提到的 `index.html`、`Code.gs`、`test/` 都是它的。架構和規則見 `README.md`，部署一律照 `docs/deployment.md`。
 
 ## 限制
 

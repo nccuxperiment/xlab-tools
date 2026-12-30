@@ -11,29 +11,18 @@
 | `shift/index.html` | 整個網頁，沒有套件，不用建置 |
 | `shift/apps-script/Code.gs` | 試算表端的程式：比對 ID 和密碼、檢查規則、讀寫資料 |
 | `shift/test/` | 用假資料測規則、測網頁操作、在本機預覽 |
-| `docs/` | [待辦](docs/todos.md)、[更新紀錄](docs/CHANGELOG.md) |
+| `docs/` | [部署](docs/deployment.md)、[待辦](docs/todos.md)、[更新紀錄](docs/CHANGELOG.md) |
 
 這個 repo 放 X實驗學院的各種線上工具，一個工具一個資料夾，目前只有排班系統（`shift/`）。
 
-現況：網頁已經在 GitHub Pages 上，還沒接上試算表，所以還不能登入；設計還在調整。
+現況：網頁已經接上試算表，可以登入；還沒發給工讀生，設計還在調整。
 
 ## 部署
 
-### 一、試算表端（要用試算表擁有者的 Google 帳號）
+一律照 [docs/deployment.md](docs/deployment.md) 做，不用別的方法。
 
-1. 打開試算表，選單「擴充功能」→「Apps Script」。
-2. 刪掉編輯器裡原本的內容，貼上 `shift/apps-script/Code.gs` 全部內容，按存檔。
-3. 右上角「部署」→「新增部署作業」，類型選「網頁應用程式」。
-4. 「執行身分」選「我」；「誰可以存取」選「所有人」（不是「所有已登入 Google 帳戶的使用者」）。
-5. 按「部署」並授權。出現「Google 尚未驗證這個應用程式」時，按「進階」→「前往（專案名稱）」→「允許」：這是自己寫的程式，所以沒有經過 Google 驗證。
-6. 複製「網頁應用程式」的網址（`https://script.google.com/macros/s/…/exec`），填進 `shift/index.html` 的 `const API = '';`。
-7. 用瀏覽器打開這個網址一次，看到 `xlab-tools is running.` 就是通了，「人員」分頁的「密碼」欄也會填好每個人的密碼。
-
-之後改了 `Code.gs`：貼上新內容 →「部署」→「管理部署作業」→ 鉛筆 → 版本選「新版本」→「部署」。網址不會變。選成「新增部署作業」的話網址會換掉。
-
-### 二、網頁端
-
-GitHub repo 的 Settings → Pages → Source 選「Deploy from a branch」，branch 選 `main`、資料夾 `/ (root)`。排班系統的網址是 `https://nccuxperiment.github.io/xlab-tools/shift/`。
+- 網頁：push 到 `main` 就會更新。排班系統在 https://nccuxperiment.github.io/xlab-tools/shift/
+- 試算表端：`Code.gs` 要手動貼進 Apps Script，部署成「新版本」。push 不會更新它。
 
 ## 本機預覽與測試
 
